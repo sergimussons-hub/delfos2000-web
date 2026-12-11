@@ -4360,16 +4360,29 @@ function Chispa({ valores, ancho, alto, color, marca }) {
   return (
     <svg width={w} height={h} style={{ display: "block", overflow: "visible" }} aria-hidden="true">
       <path d={d} fill="none" stroke={tono} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
-      {/* El punto marcado, si se pide: sirve para decir «aquí compraste» sin
+      <circle cx={fin[0]} cy={fin[1]} r="2.5" fill={tono} />
+      {/*
+          El punto marcado, si se pide: sirve para decir «aquí compraste» sin
           tener que leer una fecha y buscarla en la línea. Hueco por dentro,
-          para que no se confunda con el punto del final. */}
+          para que no se confunda con el punto del final.
+
+          Va después del punto del final, y no antes. Iba antes, y cuando los
+          dos caían en el mismo sitio —que es lo que pasa en cuanto la compra
+          es posterior al último punto guardado— el punto lleno lo tapaba
+          entero: de cuatro posiciones, en tres la compra no se veía en ninguna
+          parte y el rótulo seguía diciendo que ahí había un círculo.
+
+          Y si caen juntos se dibuja como un anillo alrededor, sin relleno,
+          para que se sigan leyendo las dos cosas: dónde acaba la línea y dónde
+          se compró.
+      */}
       {marca != null && marca >= 0 && marca < valores.length && (
         (function () {
-          const m = punto(valores[marca], marca);
-          return <circle cx={m[0]} cy={m[1]} r="3" fill={C.papel} stroke={C.tintaSuave} strokeWidth="1.5" />;
+          const c = punto(valores[marca], marca);
+          const alFinal = marca === valores.length - 1;
+          return <circle cx={c[0]} cy={c[1]} r={alFinal ? 5 : 3} fill={alFinal ? "none" : C.papel} stroke={C.tintaSuave} strokeWidth="1.5" />;
         })()
       )}
-      <circle cx={fin[0]} cy={fin[1]} r="2.5" fill={tono} />
     </svg>
   );
 }
@@ -5435,9 +5448,24 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
 
     const entrada = iEntrada >= 0 ? linea[iEntrada] : null;
     const ultima = linea.length ? linea[linea.length - 1] : null;
+
+    /*
+     * La serie del gráfico y dónde cae la compra dentro de ella.
+     *
+     * El valor y su posición se filtran juntos. Un punto del historial sin
+     * precio volvía NaN el mínimo y el máximo, y entonces no se quedaba sin
+     * dibujar ese punto: no se dibujaba la línea entera. Y filtrar los precios
+     * por su lado movería la marca de sitio sin que nada lo cantara.
+     */
+    const puntos = linea
+      .map(function (x, i) { return { precio: x.precio, i: i }; })
+      .filter(function (x) { return typeof x.precio === "number" && isFinite(x.precio); });
+
     return {
       linea: linea,
       iEntrada: iEntrada,
+      serie: puntos.map(function (x) { return x.precio; }),
+      marcaEnSerie: puntos.findIndex(function (x) { return x.i === iEntrada; }),
       notaEntrada: entrada && entrada.nota != null ? entrada.nota : null,
       notaHoy: ultima && ultima.nota != null ? ultima.nota : (ficha ? notaDe(ficha) : null),
       objetivo: ficha && ficha.val ? ficha.val.precio5 : null,
@@ -5624,12 +5652,18 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
 
                             <div>
                               <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, letterSpacing: 1 }}>PRECIO DESDE LA COMPRA</div>
-                              {d.linea.length >= 2 ? (
+                              {d.serie.length >= 2 ? (
                                 <>
-                                  <Chispa valores={d.linea.map(function (x) { return x.precio; })}
-                                    ancho={150} alto={34} marca={d.iEntrada} />
+                                  <Chispa valores={d.serie} ancho={150} alto={34} marca={d.marcaEnSerie} />
+                                  {/* El rótulo dice lo que se está viendo, y no siempre es lo
+                                      mismo: con la compra en el último punto, el círculo es un
+                                      anillo, y si no hay fecha que señalar no hay círculo. */}
                                   <span style={{ fontSize: 11, color: C.tintaSuave }}>
-                                    el círculo hueco es la compra
+                                    {d.marcaEnSerie < 0
+                                      ? "sin fecha de compra que señalar en la línea"
+                                      : d.marcaEnSerie === d.serie.length - 1
+                                        ? "el anillo es la compra: cae en el último punto guardado"
+                                        : "el círculo hueco es la compra"}
                                   </span>
                                 </>
                               ) : (

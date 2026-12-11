@@ -2072,15 +2072,26 @@ async function preciosHistoricosFmp(ticker, apiKey) {
 const HISTORICOS_RECIENTES = {};
 const HISTORICO_FRESCO_MS = 15 * 60 * 1000;
 
-async function ultimosDiasHabiles(ticker, apiKey, pctDeHoy, sesionDeHoy, forzar) {
+/*
+ * La serie de cierres de un ticker, con su guardado.
+ *
+ * Está aparte porque la piden dos: la tira de los tres días y el gráfico de
+ * cada posición de la cartera. Pidiéndola por aquí, el segundo no gasta ni una
+ * consulta más: se encuentra hecha la que acaba de traer el primero.
+ *
+ * Con `forzar` no vale lo guardado: quien pulsa el botón quiere lo de ahora, y
+ * durante un cuarto de hora la tira se quedaba igual por mucho que pulsara.
+ */
+async function serieHistorica(ticker, apiKey, forzar) {
 	const guardado = HISTORICOS_RECIENTES[ticker];
-	// Con el botón no vale lo guardado: quien lo pulsa quiere lo de ahora, y
-	// durante un cuarto de hora la tira se quedaba igual por mucho que pulsara.
-	let serie = !forzar && guardado && Date.now() - guardado.cuando < HISTORICO_FRESCO_MS ? guardado.serie : null;
-	if (!serie) {
-		serie = await preciosHistoricosFmp(ticker, apiKey);
-		HISTORICOS_RECIENTES[ticker] = { serie: serie, cuando: Date.now() };
-	}
+	if (!forzar && guardado && Date.now() - guardado.cuando < HISTORICO_FRESCO_MS) return guardado.serie;
+	const serie = await preciosHistoricosFmp(ticker, apiKey);
+	HISTORICOS_RECIENTES[ticker] = { serie: serie, cuando: Date.now() };
+	return serie;
+}
+
+async function ultimosDiasHabiles(ticker, apiKey, pctDeHoy, sesionDeHoy, forzar) {
+	const serie = await serieHistorica(ticker, apiKey, forzar);
 	if (!serie || serie.length < 2) return pctDeHoy != null ? [{ pct: pctDeHoy, cuando: Date.now(), enCurso: true }] : null;
 
 	const dias = [];
@@ -5374,6 +5385,15 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
       conDias.forEach(([t, d]) => { if (d && d.length) mapaDias[t] = d; });
       setDias((ya) => ({ ...ya, ...mapaDias }));
 
+      // Las series ya vienen forzadas de la línea de arriba; esto solo las
+      // recoge de donde han quedado guardadas, sin pedir nada otra vez.
+      const conSerie = await Promise.all(posiciones.map((p) =>
+        serieHistorica(p.ticker, apiKey, false).then((s) => [p.ticker, s]).catch(() => [p.ticker, null])
+      ));
+      const mapaSerie = {};
+      conSerie.forEach(([t, s]) => { if (s && s.length) mapaSerie[t] = s; });
+      setSeries((ya) => ({ ...ya, ...mapaSerie }));
+
       if (fallos > 0) setAviso(fallos + " ticker(s) sin cotización — puede que no estén en tu plan de FMP");
     } catch (e) { setAviso(e.message); }
     setActualizando(false);
@@ -5388,6 +5408,8 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
    * así que entrar y salir no vuelve a gastar consultas.
    */
   const [dias, setDias] = useState({});
+  /* Los cierres diarios de cada una, para el gráfico de al desplegarla. */
+  const [series, setSeries] = useState({});
   useEffect(function () {
     let vivo = true;
     if (!apiKey || !posiciones.length) return;
@@ -5417,12 +5439,32 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
       const mapa = {};
       conDias.forEach(function (par) { if (par[1] && par[1].length) mapa[par[0]] = par[1]; });
       setDias(mapa);
+
+      /*
+       * Y la serie entera de cada una, para el gráfico de la ficha.
+       *
+       * Va después y no a la vez: `ultimosDiasHabiles` acaba de traerla y la
+       * tiene guardada, así que esto no gasta ninguna consulta. A la vez, las
+       * dos fallarían el guardado y se pediría dos veces lo mismo.
+       */
+      const conSerie = await Promise.all(posiciones.map(function (p) {
+        return serieHistorica(p.ticker, apiKey, false).then(function (s) { return [p.ticker, s]; }).catch(function () { return [p.ticker, null]; });
+      }));
+      if (!vivo) return;
+      const mapaSerie = {};
+      conSerie.forEach(function (par) { if (par[1] && par[1].length) mapaSerie[par[0]] = par[1]; });
+      setSeries(mapaSerie);
     })();
     return function () { vivo = false; };
   }, [apiKey, posiciones.map(function (p) { return p.ticker; }).join(",")]);
 
   /* Cuál está abierta. Una sola: dos desplegables abiertos ya es una lista. */
   const [abierta, setAbierta] = useState(null);
+
+  /* Día y mes, que es lo que cabe debajo de un gráfico de 150 píxeles. */
+  const dia = function (ms) {
+    return ms ? new Date(ms).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : "—";
+  };
 
   /*
    * Lo que se cuenta de una posición al desplegarla.
@@ -5450,22 +5492,42 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
     const ultima = linea.length ? linea[linea.length - 1] : null;
 
     /*
-     * La serie del gráfico y dónde cae la compra dentro de ella.
+     * El gráfico: cierres diarios de verdad, desde la compra hasta hoy.
      *
-     * El valor y su posición se filtran juntos. Un punto del historial sin
-     * precio volvía NaN el mínimo y el máximo, y entonces no se quedaba sin
-     * dibujar ese punto: no se dibujaba la línea entera. Y filtrar los precios
-     * por su lado movería la marca de sitio sin que nada lo cantara.
+     * Antes se dibujaba con `historial`, que no es el precio de la empresa:
+     * es el registro de las veces que se ha pulsado «Actualizar» en
+     * Seguimiento. Eso metía tres mentiras en un dibujo de dos centímetros.
+     * Se acababa el día de la última pulsada —diecisiete días atrás, con el
+     * rótulo diciendo «hasta hoy»—; el eje no era el tiempo sino el número de
+     * pulsadas, así que una semana sin abrir la aplicación salía como un solo
+     * tramo del mismo ancho que un día; y una empresa que está en la cartera
+     * pero no en Seguimiento no recibía ni un punto más desde que dejó de
+     * seguirse, así que su línea se quedaba parada para siempre.
+     *
+     * `historial` se queda para la nota, que sí sale de ahí.
+     *
+     * La serie ya está descargada para la tira de los tres días, de modo que
+     * esto no cuesta ninguna consulta.
      */
-    const puntos = linea
-      .map(function (x, i) { return { precio: x.precio, i: i }; })
-      .filter(function (x) { return typeof x.precio === "number" && isFinite(x.precio); });
+    const cierres = (series && series[p.ticker]) || [];
+    const desdeLaCompra = compra && !isNaN(compra)
+      ? cierres.filter(function (x) { return x.t >= compra; })
+      : cierres;
+    // Con una sesión no hay línea: una raya plana diría que no se ha movido, y
+    // lo que pasa es que todavía no hay con qué comparar.
+    const grafico = desdeLaCompra.length >= 2 ? desdeLaCompra : [];
 
     return {
       linea: linea,
       iEntrada: iEntrada,
-      serie: puntos.map(function (x) { return x.precio; }),
-      marcaEnSerie: puntos.findIndex(function (x) { return x.i === iEntrada; }),
+      grafico: grafico,
+      // Dónde cae la compra en el dibujo: al principio, porque el dibujo
+      // empieza ahí. Sin fecha de compra no se señala nada, que señalar el
+      // borde izquierdo sería decir que se compró ese día sin saberlo.
+      marcaCompra: compra && !isNaN(compra) && grafico.length ? 0 : -1,
+      desdeCuando: grafico.length ? grafico[0].t : null,
+      hastaCuando: grafico.length ? grafico[grafico.length - 1].t : null,
+      reciente: cierres.length >= 2 && desdeLaCompra.length < 2,
       notaEntrada: entrada && entrada.nota != null ? entrada.nota : null,
       notaHoy: ultima && ultima.nota != null ? ultima.nota : (ficha ? notaDe(ficha) : null),
       objetivo: ficha && ficha.val ? ficha.val.precio5 : null,
@@ -5652,22 +5714,24 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
 
                             <div>
                               <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, letterSpacing: 1 }}>PRECIO DESDE LA COMPRA</div>
-                              {d.serie.length >= 2 ? (
+                              {d.grafico.length >= 2 ? (
                                 <>
-                                  <Chispa valores={d.serie} ancho={150} alto={34} marca={d.marcaEnSerie} />
-                                  {/* El rótulo dice lo que se está viendo, y no siempre es lo
-                                      mismo: con la compra en el último punto, el círculo es un
-                                      anillo, y si no hay fecha que señalar no hay círculo. */}
+                                  <Chispa valores={d.grafico.map(function (x) { return x.p; })}
+                                    ancho={150} alto={34} marca={d.marcaCompra} />
+                                  {/* Las dos fechas del dibujo, escritas. Son lo que no se puede
+                                      leer en una línea de dos centímetros, y lo que dice si la
+                                      línea llega hasta hoy o se quedó parada en algún sitio. */}
                                   <span style={{ fontSize: 11, color: C.tintaSuave }}>
-                                    {d.marcaEnSerie < 0
-                                      ? "sin fecha de compra que señalar en la línea"
-                                      : d.marcaEnSerie === d.serie.length - 1
-                                        ? "el anillo es la compra: cae en el último punto guardado"
-                                        : "el círculo hueco es la compra"}
+                                    {dia(d.desdeCuando) + " → " + dia(d.hastaCuando)}
+                                    {d.marcaCompra >= 0 ? " · el círculo hueco es la compra" : " · sin fecha de compra"}
                                   </span>
                                 </>
                               ) : (
-                                <div style={{ color: C.tintaSuave, maxWidth: 200 }}>Hacen falta dos puntos o más.</div>
+                                <div style={{ color: C.tintaSuave, maxWidth: 200 }}>
+                                  {d.reciente
+                                    ? "Comprada hace muy poco: todavía no hay dos sesiones desde entonces."
+                                    : "Pulsa «Actualizar precios» para traer el histórico."}
+                                </div>
                               )}
                             </div>
 

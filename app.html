@@ -4348,12 +4348,22 @@ function Boton({ children, onClick, secundario, deshabilitado, pequeno }) {
  * Con un solo punto no se dibuja nada: una raya plana sugeriría que algo se ha
  * mantenido, y lo que pasa es que todavía no hay con qué comparar.
  */
-function Chispa({ valores, ancho, alto, color, marca }) {
+function Chispa({ valores, ancho, alto, color, marca, referencia }) {
   const w = ancho || 90;
   const h = alto || 26;
   if (!valores || valores.length < 2) return <span style={{ color: C.tintaSuave, fontSize: 11 }}>—</span>;
-  const min = Math.min.apply(null, valores);
-  const max = Math.max.apply(null, valores);
+  /*
+   * La referencia, si se pide: una raya roja a una altura concreta —el precio
+   * de compra— para leer la línea contra ella en vez de contra sí misma.
+   *
+   * Entra en el mínimo y el máximo. Si no entrara, una posición que va muy
+   * arriba dejaría la raya fuera del dibujo y el gráfico diría que no hay
+   * ninguna frontera, justo cuando más clara está.
+   */
+  const hayReferencia = typeof referencia === "number" && isFinite(referencia);
+  const todos = hayReferencia ? valores.concat([referencia]) : valores;
+  const min = Math.min.apply(null, todos);
+  const max = Math.max.apply(null, todos);
   const rango = max - min || 1;
   // Un margen arriba y abajo para que una línea plana no se pegue al borde.
   const m = 3;
@@ -4370,6 +4380,10 @@ function Chispa({ valores, ancho, alto, color, marca }) {
   const tono = color || C.verde;
   return (
     <svg width={w} height={h} style={{ display: "block", overflow: "visible" }} aria-hidden="true">
+      {hayReferencia && (
+        <line x1="0" y1={punto(referencia, 0)[1]} x2={w} y2={punto(referencia, 0)[1]}
+          stroke={C.rojo} strokeWidth="1" strokeDasharray="3 2" />
+      )}
       <path d={d} fill="none" stroke={tono} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={fin[0]} cy={fin[1]} r="2.5" fill={tono} />
       {/*
@@ -5233,6 +5247,145 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
  * con su fecha de entrada, su rentabilidad virtual y su tendencia. Aquí hubo
  * una lista de seguimiento en etiquetas, y era el mismo dato contado peor.
  */
+/*
+ * Cómo ha ido la cartera, día a día, en euros contra lo que se pagó.
+ *
+ * El cero de este gráfico no es un número redondo cualquiera: es el precio de
+ * compra de todo lo que se tiene. Por encima se gana y por debajo se pierde.
+ * La tabla de arriba dice cuánto se gana hoy; esto dice cómo se ha llegado
+ * hasta ahí, que es otra cosa y se decide distinto: no es lo mismo un más
+ * ocho por ciento que no ha bajado nunca que uno que viene de un menos veinte.
+ *
+ * Cada posición entra el día de su fecha y no antes: hasta entonces no era de
+ * uno, y contarla sería dibujar el resultado de algo que no se tenía.
+ *
+ * Se valora con las acciones de hoy en todo el recorrido, porque es lo único
+ * que se guarda: la aplicación tiene una posición con su precio medio, no los
+ * lotes con sus fechas. Si se compró en dos veces, el tramo anterior a la
+ * segunda compra cuenta acciones que entonces no se tenían. Va dicho debajo
+ * del dibujo, que es donde se mira.
+ */
+function comoVaLaCartera(posiciones, series) {
+	const conCoste = (posiciones || []).filter(function (p) {
+		return Number(p.precioCompra) > 0 && series && series[p.ticker] && series[p.ticker].length;
+	});
+	if (!conCoste.length) return [];
+
+	const cuando = function (p) {
+		const t = p.fecha ? Date.parse(p.fecha) : NaN;
+		return isNaN(t) ? null : t;
+	};
+
+	/*
+	 * El calendario: la unión de los días de todas desde que se compraron.
+	 * No tienen por qué coincidir —una fiesta en un mercado y no en otro, o una
+	 * que se compró más tarde—, así que se juntan y se ordenan.
+	 */
+	const dias = new Set();
+	conCoste.forEach(function (p) {
+		const desde = cuando(p);
+		series[p.ticker].forEach(function (x) {
+			if (desde === null || x.t >= desde) dias.add(x.t);
+		});
+	});
+	const calendario = Array.from(dias).sort(function (a, b) { return a - b; });
+
+	const estado = conCoste.map(function (p) {
+		return { p: p, serie: series[p.ticker], i: 0, ultimo: null, desde: cuando(p) };
+	});
+
+	const linea = [];
+	calendario.forEach(function (t) {
+		let valor = 0;
+		let puesto = 0;
+		let alguna = false;
+		estado.forEach(function (e) {
+			/*
+			 * El último cierre conocido, arrastrado hacia delante. Si a una le
+			 * falta el día, lo que no se puede hacer es contarla a cero: sería
+			 * dibujar un desplome que no ha existido.
+			 */
+			while (e.i < e.serie.length && e.serie[e.i].t <= t) { e.ultimo = e.serie[e.i].p; e.i++; }
+			if (e.ultimo === null) return;
+			if (e.desde !== null && t < e.desde) return;
+			alguna = true;
+			valor += e.p.acciones * e.ultimo;
+			puesto += e.p.acciones * e.p.precioCompra;
+		});
+		if (alguna && puesto > 0) linea.push({ t: t, resultado: valor - puesto, puesto: puesto });
+	});
+	return linea;
+}
+
+/*
+ * El dibujo de lo anterior.
+ *
+ * Sin ejes ni cuadrícula, como el resto de la aplicación, pero con dos cosas
+ * escritas: la línea roja del cero y las dos fechas. Lo verde es lo que está
+ * por encima de lo que se pagó y lo rojo lo que está por debajo, cada uno
+ * recortado por su lado del cero, que es lo que hace que se lea de un vistazo
+ * sin tener que buscar dónde cruza.
+ */
+function LineaDelResultado({ linea }) {
+	if (!linea || linea.length < 2) return null;
+	const W = 1000;
+	const H = 150;
+	const PAD = 16;
+	const valores = linea.map(function (x) { return x.resultado; });
+	// El cero entra siempre en la escala: es la línea contra la que se lee
+	// todo lo demás, y dejarla fuera sería dibujar una frontera invisible.
+	const min = Math.min(0, Math.min.apply(null, valores));
+	const max = Math.max(0, Math.max.apply(null, valores));
+	const rango = max - min || 1;
+	const X = function (i) { return (i / (linea.length - 1)) * W; };
+	const Y = function (v) { return H - PAD - ((v - min) / rango) * (H - PAD * 2); };
+	const yCero = Y(0);
+	const trazo = linea.map(function (x, i) {
+		return (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(x.resultado).toFixed(1);
+	}).join(" ");
+	const relleno = trazo + " L" + W + " " + yCero.toFixed(1) + " L0 " + yCero.toFixed(1) + " Z";
+	const ultimo = linea[linea.length - 1];
+	const gana = ultimo.resultado >= 0;
+	const fecha = function (ms) {
+		return new Date(ms).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "2-digit" });
+	};
+
+	return (
+		<div style={{ borderTop: "1px dotted " + C.linea, padding: "16px 12px 14px" }}>
+			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8, marginBottom: 6 }}>
+				<span style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, letterSpacing: 1 }}>
+					CÓMO VA LA CARTERA
+				</span>
+				<span style={{ fontFamily: fontData, fontWeight: 700, fontSize: 16, color: gana ? C.verde : C.rojo }}>
+					{gana ? "+" : ""}{fmt.num(ultimo.resultado)}
+					<span style={{ fontWeight: 400, fontSize: 12, marginLeft: 6 }}>
+						({fmt.pct(ultimo.resultado / ultimo.puesto)})
+					</span>
+				</span>
+			</div>
+
+			<svg viewBox={"0 0 " + W + " " + H} preserveAspectRatio="none"
+				style={{ width: "100%", height: H, display: "block" }} aria-hidden="true">
+				<defs>
+					<clipPath id="porEncimaDelCero"><rect x="0" y="0" width={W} height={Math.max(0, yCero)} /></clipPath>
+					<clipPath id="porDebajoDelCero"><rect x="0" y={yCero} width={W} height={Math.max(0, H - yCero)} /></clipPath>
+				</defs>
+				<path d={relleno} fill={C.verde + "2E"} stroke="none" clipPath="url(#porEncimaDelCero)" />
+				<path d={relleno} fill={C.rojo + "2E"} stroke="none" clipPath="url(#porDebajoDelCero)" />
+				{/* La raya del cero: lo que se pagó. */}
+				<line x1="0" y1={yCero} x2={W} y2={yCero} stroke={C.rojo} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+				<path d={trazo} fill="none" stroke={C.tinta} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+			</svg>
+
+			<div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: C.tintaSuave, marginTop: 4 }}>
+				<span>{fecha(linea[0].t)}</span>
+				<span>la línea roja es lo que pagaste · con las acciones que tienes hoy</span>
+				<span>{fecha(ultimo.t)}</span>
+			</div>
+		</div>
+	);
+}
+
 function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, historial }) {
   const [nuevo, setNuevo] = useState({ ticker: "", acciones: "", precio: "" });
   const [precios, setPrecios] = useState({});
@@ -5569,6 +5722,9 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
    * resultado más alto: la cartera diría que va mejor de lo que va, que es la
    * manera más cara de equivocarse. Se cuentan aparte y se avisa.
    */
+  /* La línea de abajo, que se rehace sola cuando llegan las series. */
+  const comoVa = comoVaLaCartera(posiciones, series);
+
   const conCoste = posiciones.filter(function (p) { return Number(p.precioCompra) > 0; });
   const sinCoste = posiciones.length - conCoste.length;
   const totalInvertido = conCoste.reduce((s, p) => s + p.acciones * p.precioCompra, 0);
@@ -5717,12 +5873,14 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
                               {d.grafico.length >= 2 ? (
                                 <>
                                   <Chispa valores={d.grafico.map(function (x) { return x.p; })}
-                                    ancho={150} alto={34} marca={d.marcaCompra} />
+                                    ancho={150} alto={34} marca={d.marcaCompra}
+                                    referencia={p.precioCompra > 0 ? p.precioCompra : null} />
                                   {/* Las dos fechas del dibujo, escritas. Son lo que no se puede
                                       leer en una línea de dos centímetros, y lo que dice si la
                                       línea llega hasta hoy o se quedó parada en algún sitio. */}
                                   <span style={{ fontSize: 11, color: C.tintaSuave }}>
                                     {dia(d.desdeCuando) + " → " + dia(d.hastaCuando)}
+                                    {p.precioCompra > 0 ? " · la raya roja es lo que pagaste" : ""}
                                     {d.marcaCompra >= 0 ? " · el círculo hueco es la compra" : " · sin fecha de compra"}
                                   </span>
                                 </>
@@ -5785,6 +5943,16 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
               </tfoot>
             </table>
           </div>
+
+          {/* Debajo de las posiciones, porque es el resumen de todas ellas y
+              se lee después de la fila del TOTAL, no antes. */}
+          {comoVa.length >= 2 ? (
+            <LineaDelResultado linea={comoVa} />
+          ) : (
+            <div style={{ borderTop: `1px dotted ${C.linea}`, padding: "14px 12px", fontSize: 12, color: C.tintaSuave }}>
+              En cuanto estén los históricos, aquí va la línea del resultado con el cero en lo que pagaste.
+            </div>
+          )}
         </div>
       ) : (
         <div style={{ background: C.blanco, border: `1px dashed ${C.linea}`, borderRadius: 6, padding: 30, textAlign: "center", fontSize: 13, color: C.tintaSuave }}>

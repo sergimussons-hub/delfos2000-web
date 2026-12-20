@@ -5473,6 +5473,45 @@ function LineaDelResultado({ linea }) {
 	const marcas = indices.map(function (i) {
 		return { i: i, t: vista[i].t, x: (i / (vista.length - 1)) * 100 };
 	});
+
+	/*
+	 * El techo y el suelo de lo que se está mirando.
+	 *
+	 * La cifra de hoy sola es media lectura: +50 después de haber estado en
+	 * +300 no es lo mismo que +50 después de haber estado en -200, y en el
+	 * dibujo las dos son la misma punta derecha. Van del tramo elegido, no de
+	 * toda la historia, porque se leen contra lo que se tiene delante.
+	 */
+	const extremo = function (arriba) {
+		let cual = 0;
+		vista.forEach(function (x, k) {
+			if (arriba ? x.resultado > vista[cual].resultado : x.resultado < vista[cual].resultado) cual = k;
+		});
+		return { i: cual, punto: vista[cual] };
+	};
+	const techo = extremo(true);
+	const suelo = extremo(false);
+	// Una línea plana tiene techo y suelo en el mismo sitio: no hay dos cosas
+	// que enseñar, y dos rótulos iguales se leen como un error.
+	const hayExtremos = techo.punto.resultado !== suelo.punto.resultado;
+	const diaCorto = function (ms) {
+		return new Date(ms).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+	};
+	const cifra = function (x) {
+		return (x.resultado >= 0 ? "+" : "") + fmt.num(x.resultado) + " (" + fmt.pct(x.resultado / x.puesto) + ")";
+	};
+	const rotuloExtremo = function (que, e) {
+		if (!hayExtremos) return <span />;
+		return (
+			<span>
+				{que}{" "}
+				<strong style={{ fontFamily: fontData, fontWeight: 700, color: e.punto.resultado >= 0 ? C.verde : C.rojo }}>
+					{cifra(e.punto)}
+				</strong>
+				{" · " + diaCorto(e.punto.t)}
+			</span>
+		);
+	};
 	// Con medio año o menos, el día importa; con más, estorba.
 	const corto = vista[vista.length - 1].t - vista[0].t < 200 * DIA;
 	const rotulo = function (ms) {
@@ -5518,6 +5557,7 @@ function LineaDelResultado({ linea }) {
 				})}
 			</div>
 
+			<div style={{ position: "relative" }}>
 			<svg viewBox={"0 0 " + W + " " + H} preserveAspectRatio="none"
 				style={{ width: "100%", height: H, display: "block" }} aria-hidden="true">
 				<defs>
@@ -5534,6 +5574,27 @@ function LineaDelResultado({ linea }) {
 				<line x1="0" y1={yCero} x2={W} y2={yCero} stroke={C.rojo} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
 				<path d={trazo} fill="none" stroke={C.tinta} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
 			</svg>
+			{/*
+			  * Los dos puntos van encima del dibujo, no dentro.
+			  *
+			  * El SVG se estira a lo ancho y un círculo de dentro saldría ovalado.
+			  * Aquí la altura de la caja es la del viewBox, así que la coordenada
+			  * de arriba vale tal cual en píxeles y la de los lados va en tanto
+			  * por ciento.
+			  */}
+			{hayExtremos && [techo, suelo].map(function (e, k) {
+				return <span key={k} style={{
+					position: "absolute",
+					left: (X(e.i) / W) * 100 + "%",
+					top: Y(e.punto.resultado),
+					transform: "translate(-50%, -50%)",
+					width: 8, height: 8, borderRadius: "50%", boxSizing: "border-box",
+					background: C.papel,
+					border: "2px solid " + (e.punto.resultado >= 0 ? C.verde : C.rojo),
+					pointerEvents: "none",
+				}} />;
+			})}
+			</div>
 
 			{/*
 			  * Las fechas van fuera del SVG a propósito: el dibujo se estira a lo
@@ -5553,8 +5614,10 @@ function LineaDelResultado({ linea }) {
 					);
 				})}
 			</div>
-			<div style={{ textAlign: "center", fontSize: 11, color: C.tintaSuave, marginTop: 2 }}>
-				la línea roja es lo que pagaste · con las acciones que tienes hoy
+			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap", fontSize: 11, color: C.tintaSuave, marginTop: 2 }}>
+				{rotuloExtremo("máximo", techo)}
+				<span>la línea roja es lo que pagaste · con las acciones que tienes hoy</span>
+				{rotuloExtremo("mínimo", suelo)}
 			</div>
 		</div>
 	);

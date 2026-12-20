@@ -56,11 +56,28 @@ export default async function handler(req, res) {
 	}
 	const { token, consulta } = cuales;
 
+	/*
+	 * «¿Qué me está mandando IBKR?», que no es lo mismo que «¿qué tengo?».
+	 *
+	 * Con ?forma=1 vuelve la radiografía del informe en vez de la cartera: qué
+	 * etiquetas trae y qué atributos llevan sus posiciones. Es para saber si lo
+	 * que falta falta porque IBKR no lo manda o porque no lo sabemos leer. No
+	 * lleva ni un dato dentro, solo nombres.
+	 */
+	const soloLaForma = Boolean(req.query && (req.query.forma || req.query.como));
+
 	try {
-		const salida = await traerPosiciones({ token, consulta });
+		const salida = await traerPosiciones({ token, consulta, forma: soloLaForma });
 		if (salida.error) return res.status(502).json({ error: salida.error });
 
 		res.setHeader('Cache-Control', 'no-store');
+		if (soloLaForma) {
+			return res.status(200).json({
+				forma: salida.forma || null,
+				contiene: salida.contiene || null,
+				hasta: salida.hasta || null,
+			});
+		}
 		return res.status(200).json(salida);
 	} catch (err) {
 		// El motivo al registro y no a la pantalla: puede llevar dentro el testigo

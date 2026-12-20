@@ -5720,9 +5720,14 @@ function LineaDelResultado({ linea, moneda }) {
  * Las dos secciones son opcionales en la consulta Flex, así que la mitad del
  * trabajo de esta pantalla es decir que faltan y dónde se marcan.
  */
-function MovimientosDelBroker({ ventas, dividendos }) {
-	// Nunca se ha traído nada del broker: no hay nada que contar todavía.
-	if (!ventas && !dividendos) return null;
+function MovimientosDelBroker({ ventas, dividendos, hayBroker }) {
+	/*
+	 * Sin cuenta de bolsa conectada no hay nada que contar ni nada que marcar:
+	 * aquí la pantalla se calla. Pero si la cartera viene del broker, el aviso
+	 * de qué falta sale aunque no se haya traído nunca ninguna venta, que es
+	 * justo el caso en que hace falta leerlo.
+	 */
+	if (!ventas && !dividendos && !hayBroker) return null;
 
 	const comoDia = function (v) {
 		const s = String(v || "");
@@ -5870,7 +5875,7 @@ function MovimientosDelBroker({ ventas, dividendos }) {
 				<div style={{ ...caja, borderStyle: "dashed" }}>
 					<h3 style={titulo}>Ventas y dividendos</h3>
 					<p style={{ fontSize: 12, color: C.tintaSuave, margin: 0 }}>
-						La última importación no ha traído ninguna{periodoDe(ventas || dividendos) ? ", y cubre " + periodoDe(ventas || dividendos) : ""}.
+						Delfos todavía no tiene ninguna{periodoDe(ventas || dividendos) ? "; la última importación cubre " + periodoDe(ventas || dividendos) : ""}.
 						{" "}Si has vendido o cobrado algo en ese periodo, lo que falta está en la consulta Flex de IBKR: las secciones <strong>Trades</strong> y <strong>Cash Transactions</strong>, y un periodo más largo que el último día hábil.
 						{" "}Con <strong>Account Information</strong> marcada, además, Delfos sabrá cómo se llama la moneda de tu cuenta en vez de decir «la moneda base».
 					</p>
@@ -6576,7 +6581,8 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
 
       {/* Lo vendido y lo cobrado van fuera del «si hay posiciones»: siguen
           contando aunque hoy no se tenga nada abierto. */}
-      <MovimientosDelBroker ventas={ventas} dividendos={dividendos} />
+      <MovimientosDelBroker ventas={ventas} dividendos={dividendos}
+        hayBroker={posiciones.some(function (p) { return p.deIbkr; })} />
 
     </div>
   );

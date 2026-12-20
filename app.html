@@ -5581,6 +5581,18 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
         return f && !isNaN(f) ? f.toLocaleDateString("es-ES") : null;
       })(d.hasta);
 
+      /*
+       * Y cuándo lo generó IBKR, que no es cuándo lo pedimos: lo guarda y lo
+       * vuelve a servir un rato. Sin esto, cambiar la consulta Flex, importar y
+       * ver lo mismo de antes parece que el cambio no ha servido.
+       */
+      const generado = (function (v) {
+        const m = String(v || "").match(/^(\d{4})(\d{2})(\d{2});?(\d{2})?(\d{2})?/);
+        if (!m) return null;
+        const dia = m[3] + "/" + m[2];
+        return m[4] ? dia + " a las " + m[4] + ":" + m[5] : dia;
+      })(d.generado);
+
       setAviso(
         "IBKR: " + suyas.length + " posiciones" +
         (deCuando ? ", datos del " + deCuando : "") +
@@ -5592,6 +5604,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
         (sinLotes
           ? " · " + sinLotes + " sin las compras una a una: marca «Lots» en Open Positions de la consulta Flex y el gráfico empezará el día que compraste, no el día que importaste"
           : "") +
+        (generado ? " · informe generado por IBKR el " + generado + "; si acabas de cambiar la consulta Flex y la marca no se ha movido, todavía te está sirviendo el de antes" : "") +
         " · las que tenías a mano y no están en el broker se han quedado"
       );
     } catch (e) {

@@ -59,9 +59,30 @@ function claveLocal() {
  * Todo lo que se guarda aquí lleva su fecha dentro: las fichas de análisis, las
  * posiciones, el radar, el vivero. Lo que no la lleva no se compara.
  */
+/*
+ * De dos versiones de la misma cosa, la anotada después.
+ *
+ * «Cuándo se anotó» no es «de cuándo es», y confundirlos ya ha borrado datos.
+ * La fecha de una posición era la de la importación —siempre hacia adelante,
+ * así que lo recién traído siempre ganaba— y pasó a ser la de la compra de
+ * verdad, que va hacia atrás: al traer los lotes, NVDA se fue del 21 de octubre
+ * al 12, el registro nuevo pareció más viejo que el rancio de otra pestaña, y
+ * la importación entera se perdió al juntar las dos copias.
+ *
+ * Por eso manda «anotadaEn», que solo mira el reloj. Quien la lleva gana a
+ * quien no, porque la escribió una versión que ya la ponía; sin ella en ninguno
+ * de los dos, se hace lo de antes y no se rompe nada de lo guardado.
+ */
 function masNueva(a, b) {
   if (!a) return b || null;
   if (!b) return a;
+  const aa = a.anotadaEn ? Date.parse(a.anotadaEn) : NaN;
+  const ab = b.anotadaEn ? Date.parse(b.anotadaEn) : NaN;
+  if (!isNaN(aa) || !isNaN(ab)) {
+    if (isNaN(aa)) return b;
+    if (isNaN(ab)) return a;
+    return ab > aa ? b : a;
+  }
   const fa = a.fecha ? Date.parse(a.fecha) : 0;
   const fb = b.fecha ? Date.parse(b.fecha) : 0;
   return fb > fa ? b : a;
@@ -5640,9 +5661,9 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
     if (existente) {
       const totalAcc = existente.acciones + acc;
       const precioMedio = (existente.acciones * existente.precioCompra + acc * pre) / totalAcc;
-      setPosiciones(posiciones.map((p) => (p.ticker === t ? { ...p, acciones: totalAcc, precioCompra: precioMedio } : p)));
+      setPosiciones(posiciones.map((p) => (p.ticker === t ? { ...p, acciones: totalAcc, precioCompra: precioMedio, anotadaEn: new Date().toISOString() } : p)));
     } else {
-      setPosiciones([...posiciones, { ticker: t, acciones: acc, precioCompra: pre, fecha: new Date().toISOString() }]);
+      setPosiciones([...posiciones, { ticker: t, acciones: acc, precioCompra: pre, fecha: new Date().toISOString(), anotadaEn: new Date().toISOString() }]);
     }
     setNuevo({ ticker: "", acciones: "", precio: "" });
   };
@@ -5699,6 +5720,8 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
           fecha: n.desde || (ya ? ya.fecha : new Date().toISOString()),
           // Cada compra con su fecha y su precio, cuando el informe las trae.
           lotes: n.lotes && n.lotes.length ? n.lotes : (ya ? ya.lotes : undefined),
+          // Cuándo se anotó, que no es de cuándo es: ver masNueva.
+          anotadaEn: new Date().toISOString(),
           deIbkr: true,
         });
       });

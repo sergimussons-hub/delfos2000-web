@@ -5,7 +5,7 @@
 	"type": "module",
 	"description": "Delfos 2000 — análisis value con acceso privado",
 	"scripts": {
-		"probar": "node pruebas/credenciales.mjs && node pruebas/cartera.mjs && node pruebas/juntar.mjs && node pruebas/compila.mjs"
+		"probar": "node pruebas/credenciales.mjs && node pruebas/cartera.mjs && node pruebas/juntar.mjs && node lib/prueba-ibkr.mjs && node pruebas/compila.mjs"
 	},
 	"devDependencies": {
 		"@babel/parser": "^7.26.0"

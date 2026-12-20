@@ -5718,6 +5718,17 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
            * se conserva la que hubiera; y si no había ninguna, hoy.
            */
           fecha: n.desde || (ya ? ya.fecha : new Date().toISOString()),
+          /*
+           * En qué moneda cotiza, y a cuánto está contra la base de la cuenta.
+           *
+           * El lector de IBKR ya traía la moneda; esta lista de campos se la
+           * dejaba fuera y la cartera acababa sumando monedas distintas como
+           * si fueran la misma. Es el mismo descuido que en «juntar»: una
+           * lista de campos escrita a mano pierde en silencio lo que no está
+           * nombrado en ella.
+           */
+          moneda: n.moneda || (ya ? ya.moneda : undefined),
+          cambio: n.cambio != null ? n.cambio : (ya ? ya.cambio : undefined),
           // Cada compra con su fecha y su precio, cuando el informe las trae.
           lotes: n.lotes && n.lotes.length ? n.lotes : (ya ? ya.lotes : undefined),
           // Cuándo se anotó, que no es de cuándo es: ver masNueva.

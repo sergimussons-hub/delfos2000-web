@@ -105,5 +105,38 @@ console.log('\nJuntar las dos copias de la cartera');
 		'juntando en el otro orden, la copia vieja gana');
 }
 
+console.log('Lo vendido y lo cobrado');
+{
+	/*
+	 * La prueba que vigila una lista escrita a mano.
+	 *
+	 * «juntar» devuelve un objeto con las claves nombradas una a una, así que
+	 * cualquier cosa nueva que no se añada ahí desaparece en cuanto se junten
+	 * dos copias. No falla, no avisa: la clave llega del servidor, se pinta un
+	 * momento y en el primer guardado ya no está.
+	 */
+	const traido = {
+		ventas: { anotadaEn: '2026-12-20T10:00:00Z', lista: [{ ticker: 'AAPL', resultado: 1485 }] },
+		dividendos: { anotadaEn: '2026-12-20T10:00:00Z', lista: [{ ticker: 'KGC', neto: 7.65 }] },
+	};
+
+	const j = juntar({ posiciones: [] }, traido);
+	comprobar('lo que trajo el broker sobrevive al juntar',
+		j.ventas && j.ventas.lista.length === 1 && j.dividendos && j.dividendos.lista.length === 1,
+		'una clave que no esté nombrada en el return de juntar se pierde en silencio');
+
+	const viejo = { ventas: { anotadaEn: '2026-11-01T10:00:00Z', lista: [] } };
+	comprobar('y manda la importación más reciente',
+		juntar(viejo, traido).ventas.lista.length === 1 &&
+			juntar(traido, viejo).ventas.lista.length === 1,
+		'llegan enteras del broker en cada importación, así que no se mezclan: gana la última');
+
+	comprobar('si solo las tiene un lado, no se pierden',
+		juntar({ posiciones: [] }, traido).dividendos !== null &&
+			juntar(traido, { posiciones: [] }).dividendos !== null,
+		'un ordenador que nunca las ha traído no puede borrarle las del otro');
+}
+
+
 console.log('\n' + (fallos ? fallos + ' comprobaciones fallan' : 'Todas las comprobaciones pasan') + '\n');
 process.exit(fallos ? 1 : 0);

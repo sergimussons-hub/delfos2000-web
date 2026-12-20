@@ -166,6 +166,15 @@ function juntar(local, remoto) {
     vivero: masNueva(l.vivero, r.vivero),
     lideres: masNueva(l.lideres, r.lideres),
     cadena: masNueva(l.cadena, r.cadena),
+    /*
+     * Lo vendido y lo cobrado llegan enteros del broker en cada importación, y
+     * por eso no se mezclan: manda la importación más reciente. Lo que no puede
+     * pasar es que no estén nombradas aquí. Esta lista se escribe a mano, así
+     * que lo que no aparezca en ella se pierde en silencio en cuanto se junten
+     * dos copias, que es exactamente como se perdió una importación entera.
+     */
+    ventas: masNueva(l.ventas, r.ventas),
+    dividendos: masNueva(l.dividendos, r.dividendos),
   };
 }
 
@@ -4521,6 +4530,9 @@ function App() {
    */
   const [anthropicKey, setAnthropicKey] = useState(CLAVE_SERVIDOR);
   const [posiciones, setPosiciones] = useState([]);
+  /* Lo que se ha vendido y lo que han repartido, tal como lo cuenta el broker. */
+  const [ventas, setVentas] = useState(null);
+  const [dividendos, setDividendos] = useState(null);
   const [watchlist, setWatchlist] = useState([]);
   const [analisis, setAnalisis] = useState({});
   /* Si lo publicado ya no es lo que está corriendo en esta pestaña. */
@@ -4562,6 +4574,8 @@ function App() {
        que es justo todo el que no sea quien administra. */
     setAnthropicKey(CLAVE_SERVIDOR);
     setPosiciones(d.posiciones || []);
+    setVentas(d.ventas || null);
+    setDividendos(d.dividendos || null);
     setWatchlist(d.watchlist || []);
     setAnalisis(d.analisis || {});
     setDiagnostico(Boolean(d.diagnostico));
@@ -4683,7 +4697,7 @@ function App() {
      * la aplicación escribía «servidor» encima de la clave de verdad. Mover un
      * dato de sitio no puede borrar el que había.
      */
-    const todo = { roicProxy, posiciones, watchlist, analisis, briefing, briefingFecha, radar, historial, vivero, lideres, diagnostico, cadena };
+    const todo = { roicProxy, posiciones, ventas, dividendos, watchlist, analisis, briefing, briefingFecha, radar, historial, vivero, lideres, diagnostico, cadena };
 
     const ok = almacen.guardar(todo);
     if (!ok) setAviso("No se han podido guardar los datos en este navegador");
@@ -4712,7 +4726,7 @@ function App() {
       );
     }, 2000);
     return function () { clearTimeout(reloj); };
-  }, [apiKey, roicKey, roicProxy, anthropicKey, posiciones, watchlist, analisis, briefing, briefingFecha, radar, historial, vivero, lideres, diagnostico, cadena, cargado, miradoElServidor]);
+  }, [apiKey, roicKey, roicProxy, anthropicKey, posiciones, ventas, dividendos, watchlist, analisis, briefing, briefingFecha, radar, historial, vivero, lideres, diagnostico, cadena, cargado, miradoElServidor]);
 
   /*
    * ¿Sigue esta pestaña sirviendo lo que hay publicado?
@@ -4864,6 +4878,7 @@ function App() {
         )}
         {pestana === "cartera" && (
           <Cartera apiKey={apiKey} posiciones={posiciones} setPosiciones={setPosiciones} setAviso={setAviso}
+            ventas={ventas} setVentas={setVentas} dividendos={dividendos} setDividendos={setDividendos}
             analisis={analisis} historial={historial} />
         )}
         {pestana === "seguimiento" && (
@@ -5693,7 +5708,179 @@ function LineaDelResultado({ linea, moneda }) {
 	);
 }
 
-function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, historial }) {
+/*
+ * Lo que ya no está en la cartera: lo vendido y lo cobrado.
+ *
+ * La cartera solo sabe lo que se tiene ahora. Una empresa vendida entera
+ * desaparece de las posiciones y con ella cómo acabó, y un dividendo no aparece
+ * por ningún lado porque la línea del resultado compara precio contra precio.
+ * Las dos cosas van hacia arriba, así que faltando salen unas cuentas peores
+ * que las de verdad.
+ *
+ * Las dos secciones son opcionales en la consulta Flex, así que la mitad del
+ * trabajo de esta pantalla es decir que faltan y dónde se marcan.
+ */
+function MovimientosDelBroker({ ventas, dividendos }) {
+	// Nunca se ha traído nada del broker: no hay nada que contar todavía.
+	if (!ventas && !dividendos) return null;
+
+	const comoDia = function (v) {
+		const s = String(v || "");
+		const m = s.match(/^(\d{4})(\d{2})(\d{2})/);
+		if (m) return m[3] + "/" + m[2] + "/" + m[1];
+		const f = s ? new Date(s) : null;
+		return f && !isNaN(f.getTime()) ? f.toLocaleDateString("es-ES") : null;
+	};
+	const periodoDe = function (x) {
+		const a = comoDia(x && x.desde);
+		const b = comoDia(x && x.hasta);
+		if (!a || !b) return null;
+		return a === b ? "el " + a : "del " + a + " al " + b;
+	};
+
+	/*
+	 * Un total solo si todo está en la misma moneda.
+	 *
+	 * Sumar dólares con euros da una cifra creíble y equivocada, y aquí no hay
+	 * ni siquiera un tipo de cambio de hoy que valga: una venta de hace medio
+	 * año se cobró al cambio de aquel día. Si hay mezcla, cada línea se lee en
+	 * la suya y no se escribe ningún total.
+	 */
+	const sumar = function (filas, campo) {
+		const monedas = [];
+		filas.forEach(function (f) { if (f.moneda && monedas.indexOf(f.moneda) === -1) monedas.push(f.moneda); });
+		if (monedas.length > 1) return { total: null, monedas: monedas };
+		return {
+			total: filas.reduce(function (s, f) { return s + (Number(f[campo]) || 0); }, 0),
+			moneda: monedas[0] || null,
+		};
+	};
+	const cifra = function (n, moneda) {
+		if (n == null) return "—";
+		return (n >= 0 ? "+" : "") + fmt.num(n) + (moneda ? " " + moneda : "");
+	};
+
+	const listaV = (ventas && ventas.lista) || [];
+	const listaD = (dividendos && dividendos.lista) || [];
+	const totalV = sumar(listaV, "resultado");
+	const totalD = sumar(listaD, "neto");
+
+	const titulo = { fontFamily: fontDisplay, fontSize: 15, margin: "0 0 2px" };
+	const nota = { fontSize: 11, color: C.tintaSuave, margin: "0 0 10px" };
+	const tabla = { width: "100%", borderCollapse: "collapse", fontSize: 13 };
+	const cabecera = { fontFamily: fontData, fontSize: 10, letterSpacing: 1, color: C.tintaSuave, textAlign: "right", padding: "0 10px 6px", fontWeight: 400 };
+	const celda = { padding: "7px 10px", textAlign: "right", fontFamily: fontData, borderTop: `1px solid ${C.linea}` };
+	const caja = { background: C.blanco, border: `1px solid ${C.linea}`, borderRadius: 6, padding: "14px 12px", marginTop: 16 };
+
+	return (
+		<div>
+			{listaV.length > 0 && (
+				<div style={caja}>
+					<h3 style={titulo}>Lo que has vendido</h3>
+					<p style={nota}>
+						El resultado lo calcula IBKR por orden de llegada (FIFO){periodoDe(ventas) ? " · " + periodoDe(ventas) : ""}
+					</p>
+					<table style={tabla}>
+						<thead>
+							<tr>
+								<th style={{ ...cabecera, textAlign: "left" }}>EMPRESA</th>
+								<th style={{ ...cabecera, textAlign: "left" }}>CUÁNDO</th>
+								<th style={cabecera}>ACCIONES</th>
+								<th style={cabecera}>PRECIO</th>
+								<th style={cabecera}>RESULTADO</th>
+							</tr>
+						</thead>
+						<tbody>
+							{listaV.map(function (v, i) {
+								return (
+									<tr key={v.ticker + i}>
+										<td style={{ ...celda, textAlign: "left", fontWeight: 700 }}>{v.ticker}</td>
+										<td style={{ ...celda, textAlign: "left", color: C.tintaSuave }}>{comoDia(v.fecha) || "—"}</td>
+										<td style={celda}>{v.acciones != null ? fmt.num(v.acciones, 0) : "—"}</td>
+										<td style={celda}>{v.precio != null ? fmt.num(v.precio) : "—"}</td>
+										<td style={{ ...celda, color: v.resultado == null ? C.tintaSuave : v.resultado >= 0 ? C.verde : C.rojo }}>
+											{cifra(v.resultado, v.moneda)}
+										</td>
+									</tr>
+								);
+							})}
+						</tbody>
+						<tfoot>
+							<tr style={{ fontFamily: fontData, fontWeight: 700 }}>
+								<td colSpan={4} style={{ ...celda, textAlign: "left", borderTop: `2px solid ${C.tinta}` }}>REALIZADO</td>
+								<td style={{ ...celda, borderTop: `2px solid ${C.tinta}`, color: totalV.total == null ? C.tintaSuave : totalV.total >= 0 ? C.verde : C.rojo }}>
+									{totalV.total == null ? "en " + totalV.monedas.join(" y ") : cifra(totalV.total, totalV.moneda)}
+								</td>
+							</tr>
+						</tfoot>
+					</table>
+				</div>
+			)}
+
+			{listaD.length > 0 && (
+				<div style={caja}>
+					<h3 style={titulo}>Dividendos cobrados</h3>
+					<p style={nota}>
+						No están en la línea del resultado, que compara precio contra precio: el resultado de verdad es más alto en esto{periodoDe(dividendos) ? " · " + periodoDe(dividendos) : ""}
+					</p>
+					<table style={tabla}>
+						<thead>
+							<tr>
+								<th style={{ ...cabecera, textAlign: "left" }}>EMPRESA</th>
+								<th style={cabecera}>PAGOS</th>
+								<th style={cabecera}>BRUTO</th>
+								<th style={cabecera}>RETENCIÓN</th>
+								<th style={cabecera}>NETO</th>
+							</tr>
+						</thead>
+						<tbody>
+							{listaD.map(function (d) {
+								return (
+									<tr key={d.ticker}>
+										<td style={{ ...celda, textAlign: "left", fontWeight: 700 }}>{d.ticker}</td>
+										<td style={{ ...celda, color: C.tintaSuave }}>{d.cuantos}</td>
+										<td style={celda}>{fmt.num(d.bruto)}</td>
+										<td style={{ ...celda, color: d.retencion ? C.rojo : C.tintaSuave }}>{d.retencion ? fmt.num(d.retencion) : "—"}</td>
+										<td style={{ ...celda, color: C.verde }}>{cifra(d.neto, d.moneda)}</td>
+									</tr>
+								);
+							})}
+						</tbody>
+						<tfoot>
+							<tr style={{ fontFamily: fontData, fontWeight: 700 }}>
+								<td colSpan={4} style={{ ...celda, textAlign: "left", borderTop: `2px solid ${C.tinta}` }}>COBRADO</td>
+								<td style={{ ...celda, borderTop: `2px solid ${C.tinta}`, color: C.verde }}>
+									{totalD.total == null ? "en " + totalD.monedas.join(" y ") : cifra(totalD.total, totalD.moneda)}
+								</td>
+							</tr>
+						</tfoot>
+					</table>
+				</div>
+			)}
+
+			{/*
+			  * Y si no ha venido nada, dónde se marca.
+			  *
+			  * Las dos secciones son opcionales en la consulta Flex y el periodo
+			  * también se elige: con el del último día hábil no hay ninguna venta
+			  * que enseñar por muchas que se hayan hecho. Sin decirlo, lo que se
+			  * lee en una pantalla vacía es «no he vendido nada».
+			  */}
+			{listaV.length === 0 && listaD.length === 0 && (
+				<div style={{ ...caja, borderStyle: "dashed" }}>
+					<h3 style={titulo}>Ventas y dividendos</h3>
+					<p style={{ fontSize: 12, color: C.tintaSuave, margin: 0 }}>
+						La última importación no ha traído ninguna{periodoDe(ventas || dividendos) ? ", y cubre " + periodoDe(ventas || dividendos) : ""}.
+						{" "}Si has vendido o cobrado algo en ese periodo, lo que falta está en la consulta Flex de IBKR: las secciones <strong>Trades</strong> y <strong>Cash Transactions</strong>, y un periodo más largo que el último día hábil.
+						{" "}Con <strong>Account Information</strong> marcada, además, Delfos sabrá cómo se llama la moneda de tu cuenta en vez de decir «la moneda base».
+					</p>
+				</div>
+			)}
+		</div>
+	);
+}
+
+function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVentas, dividendos, setDividendos, analisis, historial }) {
   const [nuevo, setNuevo] = useState({ ticker: "", acciones: "", precio: "" });
   const [precios, setPrecios] = useState({});
   /* Cómo va el día de cada una, que viene en la misma cotización. */
@@ -5790,6 +5977,20 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
       });
       setPosiciones([...porTicker.values()]);
 
+      /*
+       * Lo vendido y lo cobrado, tal como venga.
+       *
+       * Se guarda también la lista vacía: «el informe trae esa sección y no hay
+       * nada dentro» y «el informe no trae esa sección» son dos cosas distintas,
+       * y la pantalla tiene que poder decir cuál de las dos es. Con el periodo
+       * al lado, porque una venta solo existe dentro del periodo que cubra la
+       * consulta: con un informe del último día hábil no hay ninguna que
+       * enseñar, y eso se lee como «no he vendido nada» si no se dice.
+       */
+      const sello = { anotadaEn: new Date().toISOString(), desde: d.desde || null, hasta: d.hasta || null };
+      if (d.ventas) setVentas({ ...sello, nivel: d.nivelVentas || null, lista: d.ventas });
+      if (d.dividendos) setDividendos({ ...sello, nivel: d.nivelDividendos || null, lista: d.dividendos });
+
       const sobran = (d.fuera || []).length;
       /*
        * Cuántas vienen sin precio de compra.
@@ -5846,6 +6047,11 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
         (sinLotes
           ? " · " + sinLotes + " sin las compras una a una: marca «Lots» en Open Positions de la consulta Flex y el gráfico empezará el día que compraste, no el día que importaste"
           : "") +
+        /* Lo vendido y lo cobrado, que vienen de secciones aparte y pueden
+           faltar las dos sin que nada más lo note. */
+        ((d.ventas && d.ventas.length) || (d.dividendos && d.dividendos.length)
+          ? " · " + (d.ventas ? d.ventas.length : 0) + " ventas y " + (d.dividendos ? d.dividendos.length : 0) + " empresas con dividendo"
+          : " · ninguna venta ni dividendo: se marcan como secciones «Trades» y «Cash Transactions» en la consulta Flex") +
         (generado ? " · informe generado por IBKR el " + generado + "; si acabas de cambiar la consulta Flex y la marca no se ha movido, todavía te está sirviendo el de antes" : "") +
         " · las que tenías a mano y no están en el broker se han quedado"
       );
@@ -6367,6 +6573,10 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
           Sin posiciones todavía. Registra tu primera compra arriba.
         </div>
       )}
+
+      {/* Lo vendido y lo cobrado van fuera del «si hay posiciones»: siguen
+          contando aunque hoy no se tenga nada abierto. */}
+      <MovimientosDelBroker ventas={ventas} dividendos={dividendos} />
 
     </div>
   );

@@ -5408,27 +5408,78 @@ function comoVaLaCartera(posiciones, series, precios) {
  * sin tener que buscar dónde cruza.
  */
 function LineaDelResultado({ linea }) {
+	/*
+	 * Cuánto se mira hacia atrás.
+	 *
+	 * Un tramo que no cabe en lo que se lleva invertido no se ofrece apagado por
+	 * capricho: dibujaría exactamente lo mismo que «Todo», y dos botones que dan
+	 * la misma imagen hacen dudar de si el de arriba ha hecho algo.
+	 */
+	const VENTANAS = [
+		{ etiqueta: "1M", dias: 30 },
+		{ etiqueta: "3M", dias: 91 },
+		{ etiqueta: "6M", dias: 182 },
+		{ etiqueta: "1A", dias: 365 },
+		{ etiqueta: "3A", dias: 1095 },
+		{ etiqueta: "5A", dias: 1825 },
+		{ etiqueta: "Todo", dias: null },
+	];
+	const [ventana, setVentana] = useState("Todo");
 	if (!linea || linea.length < 2) return null;
+
+	const DIA = 86400000;
+	const hasta = linea[linea.length - 1].t;
+	const recorrido = hasta - linea[0].t;
+	const cabe = function (v) { return v.dias === null || v.dias * DIA <= recorrido; };
+	const elegida = VENTANAS.filter(function (v) { return v.etiqueta === ventana; })[0] || VENTANAS[VENTANAS.length - 1];
+	const desde = elegida.dias === null ? -Infinity : hasta - elegida.dias * DIA;
+	// Nunca menos de dos puntos: con uno no hay línea que dibujar.
+	let vista = linea.filter(function (x) { return x.t >= desde; });
+	if (vista.length < 2) vista = linea.slice(-2);
+
 	const W = 1000;
 	const H = 150;
 	const PAD = 16;
-	const valores = linea.map(function (x) { return x.resultado; });
+	const valores = vista.map(function (x) { return x.resultado; });
 	// El cero entra siempre en la escala: es la línea contra la que se lee
 	// todo lo demás, y dejarla fuera sería dibujar una frontera invisible.
 	const min = Math.min(0, Math.min.apply(null, valores));
 	const max = Math.max(0, Math.max.apply(null, valores));
 	const rango = max - min || 1;
-	const X = function (i) { return (i / (linea.length - 1)) * W; };
+	const X = function (i) { return (i / (vista.length - 1)) * W; };
 	const Y = function (v) { return H - PAD - ((v - min) / rango) * (H - PAD * 2); };
 	const yCero = Y(0);
-	const trazo = linea.map(function (x, i) {
+	const trazo = vista.map(function (x, i) {
 		return (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(x.resultado).toFixed(1);
 	}).join(" ");
 	const relleno = trazo + " L" + W + " " + yCero.toFixed(1) + " L0 " + yCero.toFixed(1) + " Z";
+	// La cifra de la derecha es la de hoy, se mire el tramo que se mire.
 	const ultimo = linea[linea.length - 1];
 	const gana = ultimo.resultado >= 0;
-	const fecha = function (ms) {
-		return new Date(ms).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "2-digit" });
+
+	/*
+	 * Las fechas del eje, repartidas por posición y no por calendario.
+	 *
+	 * Cada punto es un día de mercado, así que están casi igual de separados en
+	 * el tiempo; y el rótulo dice la fecha que hay de verdad en ese sitio, no
+	 * una redonda calculada aparte que caería medio dedo más allá.
+	 */
+	const CUANTAS = Math.min(5, vista.length);
+	const indices = [];
+	for (let k = 0; k < CUANTAS; k++) {
+		const i = Math.round((k / Math.max(1, CUANTAS - 1)) * (vista.length - 1));
+		if (indices.indexOf(i) === -1) indices.push(i);
+	}
+	const marcas = indices.map(function (i) {
+		return { i: i, t: vista[i].t, x: (i / (vista.length - 1)) * 100 };
+	});
+	// Con medio año o menos, el día importa; con más, estorba.
+	const corto = vista[vista.length - 1].t - vista[0].t < 200 * DIA;
+	const rotulo = function (ms) {
+		const f = new Date(ms);
+		return corto
+			? f.toLocaleDateString("es-ES", { day: "numeric", month: "short" })
+			: f.toLocaleDateString("es-ES", { month: "short", year: "2-digit" });
 	};
 
 	return (
@@ -5445,6 +5496,28 @@ function LineaDelResultado({ linea }) {
 				</span>
 			</div>
 
+			<div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 8 }}>
+				{VENTANAS.map(function (v) {
+					const puede = cabe(v);
+					const activa = v.etiqueta === ventana;
+					return (
+						<button key={v.etiqueta} type="button" disabled={!puede}
+							onClick={function () { setVentana(v.etiqueta); }}
+							title={puede ? null : "todavía no hay tanto historial"}
+							style={{
+								fontFamily: fontData, fontSize: 10, letterSpacing: 0.5,
+								padding: "3px 9px", borderRadius: 2,
+								cursor: puede ? "pointer" : "default",
+								border: "1px solid " + (activa ? C.tinta : C.linea),
+								background: activa ? C.tinta : "transparent",
+								color: activa ? C.blanco : (puede ? C.tintaSuave : C.linea),
+							}}>
+							{v.etiqueta}
+						</button>
+					);
+				})}
+			</div>
+
 			<svg viewBox={"0 0 " + W + " " + H} preserveAspectRatio="none"
 				style={{ width: "100%", height: H, display: "block" }} aria-hidden="true">
 				<defs>
@@ -5453,15 +5526,35 @@ function LineaDelResultado({ linea }) {
 				</defs>
 				<path d={relleno} fill={C.verde + "2E"} stroke="none" clipPath="url(#porEncimaDelCero)" />
 				<path d={relleno} fill={C.rojo + "2E"} stroke="none" clipPath="url(#porDebajoDelCero)" />
+				{marcas.map(function (m) {
+					return <line key={m.i} x1={(m.x / 100) * W} y1="0" x2={(m.x / 100) * W} y2={H}
+						stroke={C.linea} strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />;
+				})}
 				{/* La raya del cero: lo que se pagó. */}
 				<line x1="0" y1={yCero} x2={W} y2={yCero} stroke={C.rojo} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
 				<path d={trazo} fill="none" stroke={C.tinta} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
 			</svg>
 
-			<div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: C.tintaSuave, marginTop: 4 }}>
-				<span>{fecha(linea[0].t)}</span>
-				<span>la línea roja es lo que pagaste · con las acciones que tienes hoy</span>
-				<span>{fecha(ultimo.t)}</span>
+			{/*
+			  * Las fechas van fuera del SVG a propósito: el dibujo se estira a lo
+			  * ancho (preserveAspectRatio="none") y cualquier texto de dentro se
+			  * estiraría con él.
+			  */}
+			<div style={{ position: "relative", height: 15, marginTop: 4 }}>
+				{marcas.map(function (m, k) {
+					const alFinal = k === marcas.length - 1;
+					return (
+						<span key={m.i} style={{
+							position: "absolute",
+							left: k === 0 ? "0%" : alFinal ? "100%" : m.x + "%",
+							transform: k === 0 ? "none" : alFinal ? "translateX(-100%)" : "translateX(-50%)",
+							fontSize: 11, color: C.tintaSuave, whiteSpace: "nowrap",
+						}}>{rotulo(m.t)}</span>
+					);
+				})}
+			</div>
+			<div style={{ textAlign: "center", fontSize: 11, color: C.tintaSuave, marginTop: 2 }}>
+				la línea roja es lo que pagaste · con las acciones que tienes hoy
 			</div>
 		</div>
 	);

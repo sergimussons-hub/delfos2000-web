@@ -5286,9 +5286,58 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
  * segunda compra cuenta acciones que entonces no se tenían. Va dicho debajo
  * del dibujo, que es donde se mira.
  */
+/*
+ * En qué moneda está escrita la cifra del TOTAL.
+ *
+ * Hasta ahora, en ninguna: se sumaba lo que diera cada posición sin mirar en
+ * qué cotizaba, y la pantalla no decía nada. Con todo en la misma moneda eso
+ * sale bien de casualidad; con dos, suma dólares con euros como si fueran lo
+ * mismo. No falla: da una cifra creíble y equivocada.
+ *
+ * Con una sola moneda no se convierte nada —convertir metería un tipo de cambio
+ * de hoy en un recorrido de meses, y lo que se quiere ver es cómo se han movido
+ * los precios— y lo único que hace falta es decir cuál es. Con varias no queda
+ * más remedio que llevarlo todo a la base, y entonces hay que decir también que
+ * el cambio es el de hoy.
+ *
+ * «base» es cómo se llama la moneda de la cuenta. Viaja pegada a las posiciones
+ * aunque sea de la cuenta entera: así se junta sola entre dos ordenadores, sin
+ * una clave suelta más que acordarse de nombrar en «juntar».
+ */
+function dineroDeLaCartera(posiciones) {
+	const monedas = [];
+	let base = null;
+	(posiciones || []).forEach(function (p) {
+		if (!p) return;
+		if (p.moneda && monedas.indexOf(p.moneda) === -1) monedas.push(p.moneda);
+		if (p.base && !base) base = p.base;
+	});
+
+	if (monedas.length <= 1) {
+		let cambio = null;
+		(posiciones || []).forEach(function (p) {
+			if (p && p.cambio != null && cambio === null) cambio = p.cambio;
+		});
+		return {
+			mezcla: false, monedas: monedas, moneda: monedas[0] || null, cambio: cambio, base: base,
+			// Nada que convertir: todo está ya en la misma moneda.
+			factor: function () { return 1; },
+		};
+	}
+
+	return {
+		mezcla: true, monedas: monedas, moneda: null, cambio: null, base: base,
+		// null es «esta no se puede sumar con las demás»: sin cambio no hay
+		// manera de llevarla a la base, y contarla igual sería inventarse el tipo.
+		factor: function (p) { return p && p.cambio != null ? p.cambio : null; },
+	};
+}
+
 function comoVaLaCartera(posiciones, series, precios) {
+	const dinero = dineroDeLaCartera(posiciones);
 	const conCoste = (posiciones || []).filter(function (p) {
-		return Number(p.precioCompra) > 0 && series && series[p.ticker] && series[p.ticker].length;
+		return Number(p.precioCompra) > 0 && series && series[p.ticker] && series[p.ticker].length
+			&& dinero.factor(p) !== null;
 	});
 	if (!conCoste.length) return [];
 
@@ -5354,7 +5403,7 @@ function comoVaLaCartera(posiciones, series, precios) {
 	const calendario = Array.from(dias).sort(function (a, b) { return a - b; });
 
 	const estado = conCoste.map(function (p) {
-		return { serie: series[p.ticker], i: 0, ultimo: null, lotes: lotesDe(p) };
+		return { serie: series[p.ticker], i: 0, ultimo: null, lotes: lotesDe(p), factor: dinero.factor(p) };
 	});
 
 	const linea = [];
@@ -5374,8 +5423,8 @@ function comoVaLaCartera(posiciones, series, precios) {
 				// Un lote no cuenta antes de comprarlo, igual que una posición.
 				if (l.desde !== null && t < l.desde) return;
 				alguna = true;
-				valor += l.acciones * e.ultimo;
-				puesto += l.acciones * l.precio;
+				valor += l.acciones * e.ultimo * e.factor;
+				puesto += l.acciones * l.precio * e.factor;
 			});
 		});
 		if (alguna && puesto > 0) linea.push({ t: t, resultado: valor - puesto, puesto: puesto });
@@ -5428,7 +5477,7 @@ function comoVaLaCartera(posiciones, series, precios) {
  * recortado por su lado del cero, que es lo que hace que se lea de un vistazo
  * sin tener que buscar dónde cruza.
  */
-function LineaDelResultado({ linea }) {
+function LineaDelResultado({ linea, moneda }) {
 	/*
 	 * Cuánto se mira hacia atrás.
 	 *
@@ -5637,7 +5686,7 @@ function LineaDelResultado({ linea }) {
 			</div>
 			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap", fontSize: 11, color: C.tintaSuave, marginTop: 2 }}>
 				{rotuloExtremo("máximo", techo)}
-				<span>la línea roja es lo que pagaste · con las acciones que tienes hoy</span>
+				<span>la línea roja es lo que pagaste · con las acciones que tienes hoy{moneda ? " · en " + moneda : ""}</span>
 				{rotuloExtremo("mínimo", suelo)}
 			</div>
 		</div>
@@ -5729,6 +5778,9 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
            */
           moneda: n.moneda || (ya ? ya.moneda : undefined),
           cambio: n.cambio != null ? n.cambio : (ya ? ya.cambio : undefined),
+          // Cómo se llama la moneda de la cuenta. Es de la cuenta entera, pero
+          // viaja con cada posición para que se junte sola entre ordenadores.
+          base: d.base || (ya ? ya.base : undefined),
           // Cada compra con su fecha y su precio, cuando el informe las trae.
           lotes: n.lotes && n.lotes.length ? n.lotes : (ya ? ya.lotes : undefined),
           // Cuándo se anotó, que no es de cuándo es: ver masNueva.
@@ -6038,11 +6090,19 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
   /* La línea de abajo, que se rehace sola cuando llegan las series. */
   const comoVa = comoVaLaCartera(posiciones, series, precios);
 
-  const conCoste = posiciones.filter(function (p) { return Number(p.precioCompra) > 0; });
-  const sinCoste = posiciones.length - conCoste.length;
-  const totalInvertido = conCoste.reduce((s, p) => s + p.acciones * p.precioCompra, 0);
+  const dinero = dineroDeLaCartera(posiciones);
+  const conCoste = posiciones.filter(function (p) { return Number(p.precioCompra) > 0 && dinero.factor(p) !== null; });
+  const sinCoste = posiciones.filter(function (p) { return !(Number(p.precioCompra) > 0); }).length;
+  /*
+   * Y las que sí tienen coste pero no se pueden sumar con el resto.
+   *
+   * Se cuentan aparte de las que no traen precio porque lo que hay que ir a
+   * arreglar es otra cosa: aquí falta el tipo de cambio, no el coste.
+   */
+  const sinCambio = posiciones.filter(function (p) { return Number(p.precioCompra) > 0 && dinero.factor(p) === null; }).length;
+  const totalInvertido = conCoste.reduce((s, p) => s + p.acciones * p.precioCompra * dinero.factor(p), 0);
   const hayPrecios = Object.keys(precios).length > 0;
-  const valorActual = hayPrecios ? conCoste.reduce((s, p) => s + p.acciones * (precios[p.ticker] != null ? precios[p.ticker] : p.precioCompra), 0) : null;
+  const valorActual = hayPrecios ? conCoste.reduce((s, p) => s + p.acciones * (precios[p.ticker] != null ? precios[p.ticker] : p.precioCompra) * dinero.factor(p), 0) : null;
   const pnl = valorActual !== null && conCoste.length ? valorActual - totalInvertido : null;
 
   return (
@@ -6253,6 +6313,41 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
                   </td>
                   <td></td>
                 </tr>
+                {/*
+                  * En qué moneda está lo de arriba.
+                  *
+                  * Va en su propia fila y no apretado en una celda porque es
+                  * una frase, no una etiqueta: sin ella, una cartera entera en
+                  * dólares se lee como si fueran euros, y la diferencia son
+                  * varios puntos que no se ven por ningún lado.
+                  */}
+                {(dinero.moneda || dinero.mezcla || sinCambio > 0) && (
+                  <tr>
+                    <td colSpan={7} style={{ padding: "8px 12px", fontSize: 11, color: C.tintaSuave, borderTop: `1px dotted ${C.linea}` }}>
+                      {dinero.mezcla ? (
+                        <span>
+                          Hay posiciones en {dinero.monedas.join(", ")}. El total está convertido a {dinero.base || "la moneda base de tu cuenta"} al cambio de hoy, así que no cuenta lo que haya hecho la divisa desde cada compra.
+                        </span>
+                      ) : (
+                        <span>
+                          Las cifras están en {dinero.moneda}.
+                          {dinero.cambio != null && dinero.cambio !== 1 && (
+                            <span>
+                              {" "}En {dinero.base || "la moneda base de tu cuenta"} son ≈ {fmt.num(totalInvertido * dinero.cambio)} invertidos
+                              {pnl !== null ? " y " + (pnl >= 0 ? "+" : "") + fmt.num(pnl * dinero.cambio) + " de resultado" : ""},
+                              {" "}al cambio de hoy (1 {dinero.moneda} = {fmt.num(dinero.cambio, 4)}).
+                            </span>
+                          )}
+                        </span>
+                      )}
+                      {sinCambio > 0 && (
+                        <span style={{ display: "block" }}>
+                          {sinCambio === 1 ? "1 posición sin tipo de cambio, fuera del total" : sinCambio + " posiciones sin tipo de cambio, fuera del total"}: vuelve a traerlas de IBKR.
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                )}
               </tfoot>
             </table>
           </div>
@@ -6260,7 +6355,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
           {/* Debajo de las posiciones, porque es el resumen de todas ellas y
               se lee después de la fila del TOTAL, no antes. */}
           {comoVa.length >= 2 ? (
-            <LineaDelResultado linea={comoVa} />
+            <LineaDelResultado linea={comoVa} moneda={dinero.mezcla ? dinero.base : dinero.moneda} />
           ) : (
             <div style={{ borderTop: `1px dotted ${C.linea}`, padding: "14px 12px", fontSize: 12, color: C.tintaSuave }}>
               En cuanto estén los históricos, aquí va la línea del resultado con el cero en lo que pagaste.

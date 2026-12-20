@@ -15,12 +15,26 @@ import { dirname, join } from 'node:path';
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const entero = readFileSync(join(raiz, 'app.html'), 'utf8').replace(/\r\n/g, '\n');
 
-const desde = entero.indexOf('function comoVaLaCartera(posiciones, series');
-const hasta = entero.indexOf('\n}\n', desde);
-if (desde < 0 || hasta < 0) throw new Error('no se encuentra la función en app.html');
-const fuente = entero.slice(desde, hasta + 2);
+const sacar = function (firma) {
+	const desde = entero.indexOf(firma);
+	const hasta = entero.indexOf('\n}\n', desde);
+	if (desde < 0 || hasta < 0) throw new Error('no se encuentra «' + firma + '» en app.html');
+	return entero.slice(desde, hasta + 2);
+};
 
-const comoVaLaCartera = new Function('return (' + fuente + ')')();
+/*
+ * Las dos a la vez, porque una llama a la otra: la que dibuja la línea le
+ * pregunta a la otra en qué moneda está cada posición. Sacando solo la primera,
+ * lo que se probaba era una función a la que le falta la mitad del suelo.
+ */
+const extraidas = new Function(
+	sacar('function dineroDeLaCartera(posiciones)') +
+		'\n' +
+		sacar('function comoVaLaCartera(posiciones, series') +
+		'\nreturn { dineroDeLaCartera: dineroDeLaCartera, comoVaLaCartera: comoVaLaCartera };',
+)();
+const comoVaLaCartera = extraidas.comoVaLaCartera;
+const dineroDeLaCartera = extraidas.dineroDeLaCartera;
 
 let fallos = 0;
 function comprobar(titulo, ok, detalle) {
@@ -248,5 +262,82 @@ const dia = (s) => new Date(s + 'T00:00:00Z').getTime();
 }
 
 console.log('');
+// --- En qué moneda está la cartera.
+{
+	const sinNada = dineroDeLaCartera([{ ticker: 'A', acciones: 1, precioCompra: 1 }]);
+	comprobar(
+		'sin moneda no se inventa ninguna, y no se convierte nada',
+		sinNada.moneda === null && sinNada.mezcla === false && sinNada.factor({}) === 1,
+		'una cartera apuntada a mano no dice en qué cotiza; poner una sería escribirla por ella',
+	);
+
+	const una = dineroDeLaCartera([
+		{ ticker: 'A', acciones: 1, precioCompra: 1, moneda: 'USD', cambio: 0.93751, base: 'EUR' },
+		{ ticker: 'B', acciones: 1, precioCompra: 1, moneda: 'USD', cambio: 0.93751 },
+	]);
+	comprobar(
+		'con una sola moneda se dice cuál es, pero no se convierte',
+		una.mezcla === false && una.moneda === 'USD' && una.cambio === 0.93751 && una.base === 'EUR' && una.factor({ cambio: 0.93751 }) === 1,
+		'convertir metería el cambio de hoy en un recorrido de meses; lo que se mira es cómo se movieron los precios',
+	);
+
+	const dos = dineroDeLaCartera([
+		{ ticker: 'A', acciones: 1, precioCompra: 1, moneda: 'USD', cambio: 0.5 },
+		{ ticker: 'B', acciones: 1, precioCompra: 1, moneda: 'EUR', cambio: 1 },
+	]);
+	comprobar(
+		'con dos, no queda más remedio que llevarlo todo a la base',
+		dos.mezcla === true && dos.factor({ cambio: 0.5 }) === 0.5 && dos.factor({ cambio: 1 }) === 1,
+		'sumar dólares con euros no falla: da una cifra creíble y equivocada',
+	);
+	comprobar(
+		'y la que no trae cambio no se cuenta como si valiera lo mismo',
+		dos.factor({}) === null,
+		'contarla a su valor en otra moneda sería inventarse el tipo de cambio',
+	);
+}
+
+// --- Y la línea se dibuja con ese mismo criterio.
+{
+	const ser = {
+		A: [{ t: dia('2026-01-05'), p: 100 }, { t: dia('2026-01-06'), p: 110 }],
+		B: [{ t: dia('2026-01-05'), p: 10 }, { t: dia('2026-01-06'), p: 10 }],
+	};
+	const base = { acciones: 10, fecha: '2026-01-05T00:00:00Z' };
+
+	const sola = comoVaLaCartera(
+		[{ ...base, ticker: 'A', precioCompra: 100, moneda: 'USD', cambio: 0.5 },
+		 { ...base, ticker: 'B', precioCompra: 10, moneda: 'USD', cambio: 0.5 }],
+		ser,
+	);
+	comprobar(
+		'todo en la misma moneda: la línea no se convierte',
+		Math.abs(sola[sola.length - 1].resultado - 100) < 1e-9,
+		'10 × (110 − 100) = 100, en dólares, que es lo que dice el TOTAL justo encima',
+	);
+
+	const mezcla = comoVaLaCartera(
+		[{ ...base, ticker: 'A', precioCompra: 100, moneda: 'USD', cambio: 0.5 },
+		 { ...base, ticker: 'B', precioCompra: 10, moneda: 'EUR', cambio: 1 }],
+		ser,
+	);
+	comprobar(
+		'con dos monedas, la línea sale en la base',
+		Math.abs(mezcla[mezcla.length - 1].resultado - 50) < 1e-9,
+		'100 dólares a 0,5 son 50; sin convertir saldrían 100 y la línea diría el doble',
+	);
+
+	const coja = comoVaLaCartera(
+		[{ ...base, ticker: 'A', precioCompra: 100, moneda: 'USD', cambio: 0.5 },
+		 { ...base, ticker: 'B', precioCompra: 10, moneda: 'EUR' }],
+		ser,
+	);
+	comprobar(
+		'y la que no se puede convertir se queda fuera, no a cero',
+		Math.abs(coja[coja.length - 1].puesto - 500) < 1e-9,
+		'solo cuenta A: 10 × 100 × 0,5 = 500; meter B a su valor en euros sería sumar monedas distintas',
+	);
+}
+
 console.log(fallos ? fallos + ' comprobaciones fallan' : 'Todas las comprobaciones pasan');
 process.exit(fallos ? 1 : 0);

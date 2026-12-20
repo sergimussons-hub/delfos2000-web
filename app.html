@@ -5265,7 +5265,7 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
  * segunda compra cuenta acciones que entonces no se tenían. Va dicho debajo
  * del dibujo, que es donde se mira.
  */
-function comoVaLaCartera(posiciones, series) {
+function comoVaLaCartera(posiciones, series, precios) {
 	const conCoste = (posiciones || []).filter(function (p) {
 		return Number(p.precioCompra) > 0 && series && series[p.ticker] && series[p.ticker].length;
 	});
@@ -5314,6 +5314,42 @@ function comoVaLaCartera(posiciones, series) {
 		});
 		if (alguna && puesto > 0) linea.push({ t: t, resultado: valor - puesto, puesto: puesto });
 	});
+
+	/*
+	 * Y el punto de ahora, con los precios en vivo y con todas las posiciones.
+	 *
+	 * Sin él pasaban dos cosas, y las dos se veían en la pantalla. La punta
+	 * derecha de la línea era el último cierre diario y no la cifra del TOTAL
+	 * de la tabla de arriba, así que debajo de un «+50,04 (1,9 %)» se leía un
+	 * «+49,08 (2,0 %)» sin que nada dijera por qué. Y una posición comprada
+	 * después de ese último cierre —dos, compradas en sábado— no entraba en el
+	 * dibujo en ningún punto: ni en el resultado ni en lo invertido. De ahí el
+	 * porcentaje mayor con menos ganancia: estaba calculado sobre una cartera
+	 * más pequeña que la de verdad.
+	 *
+	 * Se cuenta igual que el TOTAL, a propósito: las mismas posiciones y, a la
+	 * que no tenga cotización, su propio precio de compra. Dos cifras que dicen
+	 * lo mismo tienen que salir de la misma cuenta, o una de las dos miente.
+	 */
+	const conPrecio = posiciones.filter(function (p) { return Number(p.precioCompra) > 0; });
+	if (precios && Object.keys(precios).length && conPrecio.length) {
+		let valor = 0;
+		let puesto = 0;
+		conPrecio.forEach(function (p) {
+			const precio = precios[p.ticker] != null ? precios[p.ticker] : p.precioCompra;
+			valor += p.acciones * precio;
+			puesto += p.acciones * p.precioCompra;
+		});
+		if (puesto > 0) {
+			const ahora = Date.now();
+			const dia = function (ms) { return new Date(ms).toISOString().slice(0, 10); };
+			// Si el último cierre ya es de hoy, este punto lo sustituye en vez de
+			// ponerse a su lado: es el mismo día contado dos veces.
+			if (linea.length && dia(linea[linea.length - 1].t) === dia(ahora)) linea.pop();
+			linea.push({ t: ahora, resultado: valor - puesto, puesto: puesto });
+		}
+	}
+
 	return linea;
 }
 
@@ -5723,7 +5759,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
    * manera más cara de equivocarse. Se cuentan aparte y se avisa.
    */
   /* La línea de abajo, que se rehace sola cuando llegan las series. */
-  const comoVa = comoVaLaCartera(posiciones, series);
+  const comoVa = comoVaLaCartera(posiciones, series, precios);
 
   const conCoste = posiciones.filter(function (p) { return Number(p.precioCompra) > 0; });
   const sinCoste = posiciones.length - conCoste.length;

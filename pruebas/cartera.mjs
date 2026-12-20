@@ -39,9 +39,16 @@ const dia = (s) => new Date(s + 'T00:00:00Z').getTime();
 		{ t: dia('2026-01-07'), p: 95 },
 	] };
 	const l = comoVaLaCartera(pos, ser);
-	comprobar('empieza el día siguiente a la compra, no antes', l.length === 2, 'salen ' + l.length);
-	comprobar('gana 10 × (110 − 100)', l[0] && l[0].resultado === 100, l[0] && l[0].resultado);
-	comprobar('pierde 10 × (100 − 95)', l[1] && l[1].resultado === -50, l[1] && l[1].resultado);
+	/*
+	 * El cierre del día de la compra cuenta, aunque se comprara a media tarde:
+	 * el cierre es posterior a la compra. Comparando instantes se quedaba fuera
+	 * —la serie marca los cierres a medianoche— y la línea empezaba un día
+	 * tarde, con lo que el primer punto ya traía encima el movimiento de un día.
+	 */
+	comprobar('empieza el día de la compra, cierre incluido', l.length === 3, 'salen ' + l.length);
+	comprobar('ese día pierde 10 × (100 − 90)', l[0] && l[0].resultado === -100, l[0] && l[0].resultado);
+	comprobar('gana 10 × (110 − 100)', l[1] && l[1].resultado === 100, l[1] && l[1].resultado);
+	comprobar('pierde 10 × (100 − 95)', l[2] && l[2].resultado === -50, l[2] && l[2].resultado);
 	comprobar('lo puesto son 1000 siempre', l.every((x) => x.puesto === 1000), JSON.stringify(l.map((x) => x.puesto)));
 }
 
@@ -174,6 +181,70 @@ const dia = (s) => new Date(s + 'T00:00:00Z').getTime();
 	const l3 = comoVaLaCartera(pos, ser, {});
 	comprobar('sin precios en vivo no se añade nada', l3.length === l.length - 1,
 		'con precios ' + l.length + ' puntos, sin ellos ' + l3.length);
+}
+
+// --- 8. Los lotes: una posición promediada a la baja empieza en cero.
+{
+	/*
+	 * Es el caso que puso el problema a la vista. Ocho acciones a una media de
+	 * 135,66, compradas en dos veces: una a 229,75 en julio y siete a 122,21 en
+	 * diciembre. Sin lotes, el dibujo valora las ocho a la media de hoy contra
+	 * el precio de julio, y el extremo izquierdo sale con una ganancia enorme
+	 * que nunca existió. Con lotes, el primer día solo cuenta una acción, y al
+	 * precio al que se compró: cero clavado.
+	 */
+	const conLotes = {
+		ticker: 'NVDA', acciones: 8, precioCompra: 135.66,
+		fecha: '2026-10-21T15:14:00Z',
+		lotes: [
+			{ fecha: '2026-07-15T14:30:00Z', acciones: 1, precio: 229.75 },
+			{ fecha: '2026-12-15T10:15:00Z', acciones: 7, precio: 122.21 },
+		],
+	};
+	const ser = { NVDA: [
+		{ t: dia('2026-07-15'), p: 229.75 },
+		{ t: dia('2026-08-15'), p: 240 },
+		{ t: dia('2026-12-15'), p: 122.21 },
+	] };
+
+	const l = comoVaLaCartera([conLotes], ser);
+	comprobar('con lotes, el primer punto es cero', Math.abs(l[0].resultado) < 1e-9,
+		'sale ' + l[0].resultado + ' y tendría que ser 0');
+	comprobar('y el primer día solo cuenta el lote comprado', Math.abs(l[0].puesto - 229.75) < 1e-9,
+		'lo puesto el primer día es ' + l[0].puesto + ', esperado 229,75');
+	comprobar('en agosto gana solo la acción que tenía', Math.abs(l[1].resultado - 10.25) < 1e-9,
+		'sale ' + l[1].resultado + ', esperado 1 × (240 − 229,75)');
+	// En diciembre entran las otras siete, a 122,21, el mismo día y al mismo precio.
+	comprobar('al entrar el segundo lote, lo puesto son los dos',
+		Math.abs(l[2].puesto - (229.75 + 7 * 122.21)) < 1e-9, 'lo puesto es ' + l[2].puesto);
+	comprobar('y ese día el segundo lote no gana ni pierde nada',
+		Math.abs(l[2].resultado - (122.21 - 229.75)) < 1e-9,
+		'sale ' + l[2].resultado + ', esperado solo la pérdida del primer lote');
+
+	/*
+	 * Y la misma posición sin lotes, para que se vea la diferencia escrita.
+	 *
+	 * Sin ellos solo hay la fecha de la importación —octubre—, así que la línea
+	 * se queda en lo que haya de octubre en adelante: de los cinco meses que se
+	 * lleva teniendo la empresa, el dibujo enseña el último tramo y nada más. Y
+	 * las ocho acciones se valoran a la media de hoy desde el primer día, que es
+	 * lo que hace que el primer punto no sea cero.
+	 */
+	const sinLotes = { ...conLotes, lotes: undefined };
+	const l2 = comoVaLaCartera([sinLotes], ser);
+	comprobar('sin lotes, la línea empieza en la importación y se pierde lo anterior',
+		l2.length === 1 && l.length === 3,
+		'sin lotes ' + l2.length + ' puntos, con lotes ' + l.length);
+	comprobar('y su primer punto no es cero, sino la media de hoy aplicada hacia atrás',
+		Math.abs(l2[0].resultado - 8 * (122.21 - 135.66)) < 1e-9 && l[0].resultado === 0,
+		'sin lotes ' + l2[0].resultado.toFixed(2) + ', con lotes ' + l[0].resultado);
+
+	// Un lote con basura dentro no tira el dibujo: se cae ese lote, no la línea.
+	const sucio = { ...conLotes, lotes: [{ fecha: 'ayer', acciones: 0, precio: null }] };
+	const l3 = comoVaLaCartera([sucio], ser);
+	comprobar('un lote ilegible no deja la posición fuera del dibujo',
+		l3.length > 0 && Math.abs(l3[l3.length - 1].puesto - 8 * 135.66) < 1e-9,
+		'se recae en la posición entera; sale ' + JSON.stringify(l3[l3.length - 1]));
 }
 
 console.log('');

@@ -5271,9 +5271,51 @@ function comoVaLaCartera(posiciones, series, precios) {
 	});
 	if (!conCoste.length) return [];
 
-	const cuando = function (p) {
-		const t = p.fecha ? Date.parse(p.fecha) : NaN;
-		return isNaN(t) ? null : t;
+	/*
+	 * Cuándo se compró, al día y no al instante.
+	 *
+	 * Los cierres diarios vienen marcados a medianoche del día de la sesión, y
+	 * la compra trae su hora. Comparando instantes, una compra de las tres de la
+	 * tarde dejaba fuera el cierre de ese mismo día —medianoche es antes que las
+	 * tres—, que es justo el primer punto que la línea tiene que enseñar. Así el
+	 * dibujo empezaba el día siguiente a cada compra, y el primer punto no podía
+	 * ser cero nunca: ya traía encima el movimiento de un día entero.
+	 */
+	const cuando = function (x) {
+		const t = x && x.fecha ? Date.parse(x.fecha) : NaN;
+		if (isNaN(t)) return null;
+		const f = new Date(t);
+		return Date.UTC(f.getUTCFullYear(), f.getUTCMonth(), f.getUTCDate());
+	};
+
+	/*
+	 * Cada posición, en los lotes que la componen.
+	 *
+	 * Con los lotes que da IBKR, cada compra entra el día que se hizo y con lo
+	 * que costó aquel día. Sin ellos hay un solo lote con la posición entera,
+	 * que es lo que se hacía antes: el precio medio de hoy aplicado hacia atrás
+	 * a todo el recorrido. Eso es lo que hacía que una posición promediada a la
+	 * baja saliera con una ganancia enorme en el extremo izquierdo —ocho
+	 * acciones a la media de hoy contra el precio de hace dos meses— y que el
+	 * primer punto no fuera cero.
+	 */
+	const lotesDe = function (p) {
+		const suyos = (p.lotes || []).filter(function (l) {
+			return Number(l.acciones) && Number(l.precio) > 0;
+		});
+		if (suyos.length) {
+			return suyos.map(function (l) {
+				return { acciones: l.acciones, precio: l.precio, desde: cuando(l) };
+			});
+		}
+		return [{ acciones: p.acciones, precio: p.precioCompra, desde: cuando(p) }];
+	};
+
+	const primerDia = function (p) {
+		return lotesDe(p).reduce(function (min, l) {
+			if (l.desde === null) return min;
+			return min === null || l.desde < min ? l.desde : min;
+		}, null);
 	};
 
 	/*
@@ -5283,7 +5325,7 @@ function comoVaLaCartera(posiciones, series, precios) {
 	 */
 	const dias = new Set();
 	conCoste.forEach(function (p) {
-		const desde = cuando(p);
+		const desde = primerDia(p);
 		series[p.ticker].forEach(function (x) {
 			if (desde === null || x.t >= desde) dias.add(x.t);
 		});
@@ -5291,7 +5333,7 @@ function comoVaLaCartera(posiciones, series, precios) {
 	const calendario = Array.from(dias).sort(function (a, b) { return a - b; });
 
 	const estado = conCoste.map(function (p) {
-		return { p: p, serie: series[p.ticker], i: 0, ultimo: null, desde: cuando(p) };
+		return { serie: series[p.ticker], i: 0, ultimo: null, lotes: lotesDe(p) };
 	});
 
 	const linea = [];
@@ -5307,10 +5349,13 @@ function comoVaLaCartera(posiciones, series, precios) {
 			 */
 			while (e.i < e.serie.length && e.serie[e.i].t <= t) { e.ultimo = e.serie[e.i].p; e.i++; }
 			if (e.ultimo === null) return;
-			if (e.desde !== null && t < e.desde) return;
-			alguna = true;
-			valor += e.p.acciones * e.ultimo;
-			puesto += e.p.acciones * e.p.precioCompra;
+			e.lotes.forEach(function (l) {
+				// Un lote no cuenta antes de comprarlo, igual que una posición.
+				if (l.desde !== null && t < l.desde) return;
+				alguna = true;
+				valor += l.acciones * e.ultimo;
+				puesto += l.acciones * l.precio;
+			});
 		});
 		if (alguna && puesto > 0) linea.push({ t: t, resultado: valor - puesto, puesto: puesto });
 	});
@@ -5486,7 +5531,18 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
           // Si IBKR no da el coste, se respeta el que hubiera apuntado a mano:
           // dejarlo a cero convertiría la posición en un resultado inventado.
           precioCompra: n.precioCompra != null ? n.precioCompra : (ya ? ya.precioCompra : 0),
-          fecha: ya ? ya.fecha : new Date().toISOString(),
+          /*
+           * La fecha que diga el broker manda sobre la que teníamos.
+           *
+           * La nuestra era la de la importación, y esa no es la de la compra.
+           * Un gráfico que arranca ahí nace con todo lo que el precio se había
+           * movido antes ya encima, y el primer punto sale muy por encima del
+           * cero cuando debería estar clavado en él. Si el informe no la trae,
+           * se conserva la que hubiera; y si no había ninguna, hoy.
+           */
+          fecha: n.desde || (ya ? ya.fecha : new Date().toISOString()),
+          // Cada compra con su fecha y su precio, cuando el informe las trae.
+          lotes: n.lotes && n.lotes.length ? n.lotes : (ya ? ya.lotes : undefined),
           deIbkr: true,
         });
       });
@@ -5501,6 +5557,15 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
        * en el resultado y no hay manera de saber por qué.
        */
       const sinPrecio = suyas.filter(function (n) { return n.precioCompra == null; }).length;
+      /*
+       * Cuántas vienen sin las compras una a una.
+       *
+       * Como el coste, esto no se arregla en el código: se arregla marcando una
+       * casilla en la consulta Flex. Sin decirlo aquí, lo único que se ve es que
+       * el gráfico de la cartera sigue empezando donde no debe, y no hay manera
+       * de saber que la que falta es una casilla en la web de IBKR.
+       */
+      const sinLotes = suyas.filter(function (n) { return !n.lotes || !n.lotes.length; }).length;
       /*
        * De cuándo son los datos del broker.
        *
@@ -5523,6 +5588,9 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
         (sobran ? " · " + sobran + " fuera por no ser acciones" : "") +
         (sinPrecio
           ? " · " + sinPrecio + " sin precio de compra: añade «Cost Basis Price» a la consulta Flex de IBKR"
+          : "") +
+        (sinLotes
+          ? " · " + sinLotes + " sin las compras una a una: marca «Lots» en Open Positions de la consulta Flex y el gráfico empezará el día que compraste, no el día que importaste"
           : "") +
         " · las que tenías a mano y no están en el broker se han quedado"
       );
@@ -5699,8 +5767,14 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
      * esto no cuesta ninguna consulta.
      */
     const cierres = (series && series[p.ticker]) || [];
-    const desdeLaCompra = compra && !isNaN(compra)
-      ? cierres.filter(function (x) { return x.t >= compra; })
+    // Al día, no al instante: ver `cuando` en comoVaLaCartera. Comparando la
+    // hora exacta, el cierre del día de la compra se quedaba fuera y la línea
+    // empezaba al día siguiente —de ahí el «22 oct» de una compra del 21—.
+    const elDiaDeLaCompra = compra && !isNaN(compra)
+      ? (function (ms) { const f = new Date(ms); return Date.UTC(f.getUTCFullYear(), f.getUTCMonth(), f.getUTCDate()); })(compra)
+      : null;
+    const desdeLaCompra = elDiaDeLaCompra !== null
+      ? cierres.filter(function (x) { return x.t >= elDiaDeLaCompra; })
       : cierres;
     // Con una sesión no hay línea: una raya plana diría que no se ha movido, y
     // lo que pasa es que todavía no hay con qué comparar.
@@ -5713,7 +5787,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, analisis, histor
       // Dónde cae la compra en el dibujo: al principio, porque el dibujo
       // empieza ahí. Sin fecha de compra no se señala nada, que señalar el
       // borde izquierdo sería decir que se compró ese día sin saberlo.
-      marcaCompra: compra && !isNaN(compra) && grafico.length ? 0 : -1,
+      marcaCompra: elDiaDeLaCompra !== null && grafico.length ? 0 : -1,
       desdeCuando: grafico.length ? grafico[0].t : null,
       hastaCuando: grafico.length ? grafico[grafico.length - 1].t : null,
       reciente: cierres.length >= 2 && desdeLaCompra.length < 2,

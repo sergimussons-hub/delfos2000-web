@@ -1,5 +1,5 @@
 import { cookieDePeticion, leerBroker, leerSesion } from '../lib/auth.js';
-import { credencialesDe, duenosDe, traerPosiciones } from '../lib/ibkr.js';
+import { credencialesDe, duenosDe, queHacerCon, traerPosiciones } from '../lib/ibkr.js';
 
 /**
  * Las posiciones reales, traídas de Interactive Brokers.
@@ -68,7 +68,9 @@ export default async function handler(req, res) {
 
 	try {
 		const salida = await traerPosiciones({ token, consulta, forma: soloLaForma });
-		if (salida.error) return res.status(502).json({ error: salida.error });
+		// Traducido antes de salir: la pantalla enseña esto tal cual, y «Token has
+		// expired. (1012)» deja a quien lo lee sin saber a dónde ir.
+		if (salida.error) return res.status(502).json({ error: queHacerCon(salida.error, cuales.de) });
 
 		res.setHeader('Cache-Control', 'no-store');
 		if (soloLaForma) {

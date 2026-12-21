@@ -5765,6 +5765,27 @@ function MovimientosDelBroker({ ventas, dividendos, hayBroker }) {
 		return (n >= 0 ? "+" : "") + fmt.num(n) + (moneda ? " " + moneda : "");
 	};
 
+
+	/*
+	 * Cero ventas tiene dos causas que piden lo contrario la una de la otra.
+	 *
+	 * Un año sin vender se cuenta y ya está. Una consulta sin la sección
+	 * marcada hay que ir a arreglarla. Mientras la pantalla decía siempre lo
+	 * segundo, el día que la respuesta era de verdad cero mandaba a repasar
+	 * una configuración que ya estaba bien.
+	 *
+	 * Lo guardado antes de saber esto no trae `seccion`; ahí se mira el nivel,
+	 * que es lo que había y acierta casi siempre.
+	 */
+	const llego = function (x) {
+		if (!x) return false;
+		return x.seccion === undefined ? Boolean(x.nivel) : Boolean(x.seccion);
+	};
+	const llegaronLasDos = llego(ventas) && llego(dividendos);
+	const faltan = [];
+	if (!llego(ventas)) faltan.push("Trades");
+	if (!llego(dividendos)) faltan.push("Cash Transactions");
+
 	const listaV = (ventas && ventas.lista) || [];
 	const listaD = (dividendos && dividendos.lista) || [];
 	const totalV = sumar(listaV, "resultado");
@@ -5874,11 +5895,20 @@ function MovimientosDelBroker({ ventas, dividendos, hayBroker }) {
 			{listaV.length === 0 && listaD.length === 0 && (
 				<div style={{ ...caja, borderStyle: "dashed" }}>
 					<h3 style={titulo}>Ventas y dividendos</h3>
-					<p style={{ fontSize: 12, color: C.tintaSuave, margin: 0 }}>
-						Delfos todavía no tiene ninguna{periodoDe(ventas || dividendos) ? "; la última importación cubre " + periodoDe(ventas || dividendos) : ""}.
-						{" "}Si has vendido o cobrado algo en ese periodo, lo que falta está en la consulta Flex de IBKR: las secciones <strong>Trades</strong> y <strong>Cash Transactions</strong>, y un periodo más largo que el último día hábil.
-						{" "}Con <strong>Account Information</strong> marcada, además, Delfos sabrá cómo se llama la moneda de tu cuenta en vez de decir «la moneda base».
-					</p>
+					{llegaronLasDos ? (
+						<p style={{ fontSize: 12, color: C.tintaSuave, margin: 0 }}>
+							El informe de IBKR cubre {periodoDe(ventas || dividendos) || "el periodo pedido"} y trae las dos secciones: en ese periodo no has vendido nada ni has cobrado ningún dividendo.
+							{" "}Si esperabas ver algo, es de antes de esa fecha: alarga el periodo de la consulta Flex.
+						</p>
+					) : (
+						<p style={{ fontSize: 12, color: C.tintaSuave, margin: 0 }}>
+							Delfos todavía no tiene ninguna{periodoDe(ventas || dividendos) ? "; la última importación cubre " + periodoDe(ventas || dividendos) : ""}.
+							{" "}Si has vendido o cobrado algo en ese periodo, lo que falta está en la consulta Flex de IBKR: {faltan.length === 1 ? "la sección " : "las secciones "}
+							{faltan.map(function (n, i) { return <React.Fragment key={n}>{i > 0 ? " y " : ""}<strong>{n}</strong></React.Fragment>; })}
+							, y un periodo más largo que el último día hábil.
+							{" "}Con <strong>Account Information</strong> marcada, además, Delfos sabrá cómo se llama la moneda de tu cuenta en vez de decir «la moneda base».
+						</p>
+					)}
 				</div>
 			)}
 		</div>
@@ -5993,8 +6023,8 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
        * enseñar, y eso se lee como «no he vendido nada» si no se dice.
        */
       const sello = { anotadaEn: new Date().toISOString(), desde: d.desde || null, hasta: d.hasta || null };
-      if (d.ventas) setVentas({ ...sello, nivel: d.nivelVentas || null, lista: d.ventas });
-      if (d.dividendos) setDividendos({ ...sello, nivel: d.nivelDividendos || null, lista: d.dividendos });
+      if (d.ventas) setVentas({ ...sello, nivel: d.nivelVentas || null, seccion: Boolean(d.seccionVentas), lista: d.ventas });
+      if (d.dividendos) setDividendos({ ...sello, nivel: d.nivelDividendos || null, seccion: Boolean(d.seccionDividendos), lista: d.dividendos });
 
       const sobran = (d.fuera || []).length;
       /*

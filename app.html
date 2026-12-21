@@ -6626,7 +6626,13 @@ function MiBroker({ setAviso }) {
         // escrito en un campo mientras la pestaña siga abierta.
         setToken("");
         setConsulta("");
-        setAviso("Cuenta de IBKR conectada. Ya puedes traer tus posiciones.");
+        // Conectar por primera vez y cambiar un testigo caducado no son lo
+        // mismo para quien lo hace, y el aviso era el mismo para los dos.
+        setAviso(
+          estado && estado.configurado
+            ? "Testigo de IBKR guardado. Vuelve a darle a «Traer de IBKR»."
+            : "Cuenta de IBKR conectada. Ya puedes traer tus posiciones.",
+        );
         mirar();
       } else {
         setAviso((j && j.error) || "No se ha podido guardar la conexión.");
@@ -6650,6 +6656,26 @@ function MiBroker({ setAviso }) {
   // Hasta saber si hay cuenta, nada: abrirlo y cerrarlo solo da un salto feo.
   if (!estado) return null;
 
+  /*
+   * El formulario, ahora en los tres casos y no solo cuando no hay cuenta.
+   *
+   * Los testigos de IBKR caducan. Mientras esto solo salía para quien no
+   * tenía cuenta, el día que caducaba el del servidor la única salida era
+   * entrar en las variables del proyecto y volver a desplegar, y el día que
+   * caducaba el propio había que desconectar la cuenta para poder volver a
+   * conectarla. Lo que se pegue aquí manda sobre el del servidor, así que
+   * pegarlo es también la manera de cambiarlo.
+   */
+  const formulario = (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <Campo valor={token} onChange={setToken} placeholder="Flex Web Service Token" ancho={230} />
+      <Campo valor={consulta} onChange={setConsulta} placeholder="Query ID" ancho={130} />
+      <Boton onClick={guardar} deshabilitado={guardando || !token.trim() || !consulta.trim()}>
+        {guardando ? "Guardando…" : estado.configurado ? "Guardar el testigo" : "Conectar"}
+      </Boton>
+    </div>
+  );
+
   return (
     <details open={!estado.configurado} style={{ marginBottom: 20, background: C.blanco, border: `1px solid ${C.linea}`, borderRadius: 6, padding: "12px 16px" }}>
       <summary style={{ cursor: "pointer", fontFamily: fontData, fontSize: 11, color: C.laton, letterSpacing: 1 }}>
@@ -6665,8 +6691,12 @@ function MiBroker({ setAviso }) {
             Estás leyendo la cuenta que tiene puesta el servidor, la de quien administra Delfos. El botón «Traer de IBKR» ya te funciona: no tienes que conectar nada.
           </p>
           <p style={{ margin: 0, color: C.tintaSuave }}>
-            Si algún día quieres leer otra cuenta desde aquí, conéctala y mandará la tuya. Se cambia en las variables del servidor, no en esta pantalla.
+            Los testigos de IBKR caducan. Si el del servidor ha caducado —o quieres leer otra cuenta—, saca uno nuevo en IBKR y pégalo aquí: el tuyo manda sobre el del servidor, y eso lo arregla desde esta pantalla.
           </p>
+          <p style={{ margin: "10px 0 0", color: C.tintaSuave }}>
+            Hacen falta los dos. El <strong>Query ID</strong> lo ves en IBKR al lado del nombre de tu consulta, en <strong>Performance &amp; Reports → Flex Queries</strong>; el <strong>testigo</strong> se genera ahí mismo, en Flex Web Service.
+          </p>
+          <div style={{ marginTop: 12 }}>{formulario}</div>
         </div>
       ) : estado.configurado ? (
         <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.6 }}>
@@ -6674,8 +6704,9 @@ function MiBroker({ setAviso }) {
             Tienes tu cuenta conectada{estado.puestoEn ? " desde el " + new Date(estado.puestoEn).toLocaleDateString("es-ES") : ""}. El botón «Traer de IBKR» lee tus posiciones y las de nadie más.
           </p>
           <p style={{ margin: "0 0 10px", color: C.tintaSuave }}>
-            El testigo no se puede volver a ver, aquí ni en ningún sitio: si lo has perdido o quieres cambiarlo, saca otro en IBKR y vuelve a conectarla.
+            El testigo no se puede volver a ver, aquí ni en ningún sitio. Si lo has perdido, o ha caducado, saca otro en IBKR y pégalo aquí: sustituye al que había, sin tener que desconectar nada.
           </p>
+          <div style={{ marginTop: 12, marginBottom: 14 }}>{formulario}</div>
           <Boton secundario onClick={desconectar}>Desconectar mi cuenta</Boton>
         </div>
       ) : (
@@ -6686,13 +6717,7 @@ function MiBroker({ setAviso }) {
           <p style={{ margin: "0 0 12px", color: C.tintaSuave }}>
             Delfos solo lee posiciones: no hay aquí manera de mandar una orden ni de mover dinero.
           </p>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <Campo valor={token} onChange={setToken} placeholder="Flex Web Service Token" ancho={230} />
-            <Campo valor={consulta} onChange={setConsulta} placeholder="Query ID" ancho={130} />
-            <Boton onClick={guardar} deshabilitado={guardando || !token.trim() || !consulta.trim()}>
-              {guardando ? "Conectando…" : "Conectar"}
-            </Boton>
-          </div>
+          {formulario}
         </div>
       )}
     </details>

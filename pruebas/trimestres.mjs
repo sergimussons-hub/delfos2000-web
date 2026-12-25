@@ -82,6 +82,25 @@ console.log('\nLas series que se dibujan');
 		'el más antiguo es el primero del dibujo, y su margen ha de ser el suyo');
 }
 
+console.log('\nEl dibujo puede ir más atrás que la comparación');
+{
+	const { calcularTendenciaFilas } = ext;
+	// Veinte trimestres, como los que ahora se piden.
+	const muchos = [];
+	for (let k = 0; k < 20; k++) muchos.push({ revenue: 1000, netIncome: 100, epsD: 1, fecha: '2026-01-01', publicada: true, etiqueta: 'T' + k });
+	const r = calcularTendenciaFilas(muchos, 'trimestral');
+	comprobar(
+		'las series llevan los veinte',
+		r.ventasSerie.length === 20 && r.fechas.length === 20,
+		'con ocho, los botones de 3 y 5 años dibujarían una línea larga con las barras en el último palmo',
+	);
+	comprobar(
+		'y la comparación sigue siendo cuatro contra cuatro',
+		r.completo === true && Math.abs(r.crecVentas) < 1e-9,
+		'si los TTM se comieran los veinte, el titular pasaría a comparar cinco años con nada',
+	);
+}
+
 console.log('\nCuando falta algo, no se inventa');
 {
 	const { calcularTendenciaFilas } = ext;

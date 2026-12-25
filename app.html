@@ -1817,7 +1817,16 @@ function calcularTendenciaFilas(filasN, modo) {
   const oAct = suma(act, "operatingIncome"), oAnt = completo ? suma(ant, "operatingIncome") : null;
   const bAct = suma(act, "grossProfit"), bAnt = completo ? suma(ant, "grossProfit") : null;
   const eAct = suma(act, "epsD"), eAnt = completo ? suma(ant, "epsD") : null;
-  const invertida = filas.slice().reverse();
+  /*
+   * El dibujo puede ir más atrás que la comparación.
+   *
+   * Los TTM son cuatro trimestres contra cuatro y eso no cambia. El gráfico,
+   * en cambio, tiene botones de 3 y 5 años, y con ocho trimestres esos
+   * botones dibujarían una línea de precio larguísima con las barras
+   * amontonadas en el último palmo de la derecha.
+   */
+  const paraSeries = modo === "trimestral" ? filasN.slice(0, 20) : filasN.slice(0, 6);
+  const invertida = paraSeries.slice().reverse();
   return {
     modo: modo,
     completo: completo,
@@ -1856,14 +1865,14 @@ async function tendencia12m(ticker, apiKey) {
   let modo = "trimestral";
   try {
     datos = await fmpDual(
-      "income-statement?symbol=" + t + "&period=quarter&limit=8",
-      "income-statement/" + t + "?period=quarter&limit=8",
+      "income-statement?symbol=" + t + "&period=quarter&limit=20",
+      "income-statement/" + t + "?period=quarter&limit=20",
       apiKey
     );
     if (!datos || datos.length < 2) throw new Error("sin trimestres suficientes");
   } catch (e) {
     modo = "anual";
-    datos = await fmpDual("income-statement?symbol=" + t + "&limit=3", "income-statement/" + t + "?limit=3", apiKey);
+    datos = await fmpDual("income-statement?symbol=" + t + "&limit=6", "income-statement/" + t + "?limit=6", apiKey);
     if (!datos || datos.length < 2) throw new Error("Tu plan de FMP no devuelve datos suficientes (ni trimestrales ni anuales) para calcular la tendencia");
   }
   const filas = datos.map(function (x) {
@@ -1886,11 +1895,11 @@ async function tendenciaRoic(ticker, roicKey) {
   let datos = null;
   let modo = "trimestral";
   try {
-    datos = await roicFetch("/fundamental/income-statement/" + encodeURIComponent(t) + "?period=quarterly&limit=8", roicKey);
+    datos = await roicFetch("/fundamental/income-statement/" + encodeURIComponent(t) + "?period=quarterly&limit=20", roicKey);
     if (!datos || datos.length < 2) throw new Error("sin trimestres");
   } catch (e) {
     modo = "anual";
-    datos = await roicFetch("/fundamental/income-statement/" + encodeURIComponent(t) + "?limit=3", roicKey);
+    datos = await roicFetch("/fundamental/income-statement/" + encodeURIComponent(t) + "?limit=6", roicKey);
     if (!datos || datos.length < 2) throw new Error("ROIC.ai no devuelve historial suficiente para la tendencia");
   }
   const filas = datos.map(function (x) {
@@ -1948,39 +1957,91 @@ function Barras({ titulo, serie, etiquetas, formato }) {
  */
 function CruceDeTrimestres({ tnd }) {
   const DIA = 86400000;
+  /*
+   * Los tramos que se pueden mirar.
+   *
+   * El que no cabe en lo que hay sale apagado en vez de dibujar lo mismo que
+   * «Todo»: dos botones que dan la misma imagen hacen dudar de si el de arriba
+   * ha hecho algo.
+   */
+  const VENTANAS = [
+    { etiqueta: "6M", dias: 182 },
+    { etiqueta: "1A", dias: 365 },
+    { etiqueta: "3A", dias: 1095 },
+    { etiqueta: "5A", dias: 1825 },
+    { etiqueta: "Todo", dias: null },
+  ];
+  const [ventana, setVentana] = useState("Todo");
+
   const comoMs = function (f) {
     const m = String(f || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
     return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
   };
-  const puntos = (tnd.fechas || []).map(function (f, i) {
+  const todos = (tnd.fechas || []).map(function (f, i) {
     return { t: comoMs(f), etiqueta: (tnd.trimestres || [])[i] || "", i: i };
   }).filter(function (x) { return x.t !== null; });
-  if (puntos.length < 2) return null;
+  const preciosTodos = tnd.precios || [];
+  if (todos.length < 2 && preciosTodos.length < 2) return null;
 
-  const precios = tnd.precios || [];
-  const bordes = puntos.map(function (x) { return x.t; });
-  if (precios.length) { bordes.push(precios[0].t); bordes.push(precios[precios.length - 1].t); }
-  const t0 = Math.min.apply(null, bordes) - 25 * DIA;
-  const t1 = Math.max.apply(null, bordes) + 25 * DIA;
+  const bordes = todos.map(function (x) { return x.t; });
+  if (preciosTodos.length) {
+    bordes.push(preciosTodos[0].t);
+    bordes.push(preciosTodos[preciosTodos.length - 1].t);
+  }
+  const fin = Math.max.apply(null, bordes);
+  const principio = Math.min.apply(null, bordes);
+  const recorrido = fin - principio;
+  const cabe = function (v) { return v.dias === null || v.dias * DIA <= recorrido; };
+  const elegida = VENTANAS.filter(function (v) { return v.etiqueta === ventana; })[0] || VENTANAS[VENTANAS.length - 1];
+  const corte = elegida.dias === null ? principio : fin - elegida.dias * DIA;
+
+  const precios = preciosTodos.filter(function (x) { return x.t >= corte; });
+  const puntos = todos.filter(function (x) { return x.t >= corte; });
+
+  // Un respiro a los lados para que la primera y la última barra no queden
+  // cortadas por el borde.
+  const aire = Math.max(8 * DIA, (fin - corte) * 0.03);
+  const t0 = corte - aire;
+  const t1 = fin + aire;
   // Un solo reparto del tiempo para el precio y para las barras: es lo que
   // hace que mirar hacia abajo desde un pico del precio sea mirar su trimestre.
   const X = function (ms) { return ((ms - t0) / (t1 - t0)) * 100; };
 
-  const W = 1000, H = 120, PAD = 12;
-  let trazo = null, relleno = null, minP = 0, maxP = 0;
+  const W = 1000, H = 190, PAD = 16;
+  let trazo = null, relleno = null, alto = null, bajo = null, Y = null;
   if (precios.length > 1) {
     const ps = precios.map(function (x) { return x.p; });
-    minP = Math.min.apply(null, ps);
-    maxP = Math.max.apply(null, ps);
+    const minP = Math.min.apply(null, ps);
+    const maxP = Math.max.apply(null, ps);
     const rango = maxP - minP || 1;
-    const Y = function (v) { return H - PAD - ((v - minP) / rango) * (H - PAD * 2); };
+    Y = function (v) { return H - PAD - ((v - minP) / rango) * (H - PAD * 2); };
     trazo = precios.map(function (x, i) {
       return (i ? "L" : "M") + (X(x.t) * 10).toFixed(1) + " " + Y(x.p).toFixed(1);
     }).join(" ");
     relleno = trazo + " L" + (X(precios[precios.length - 1].t) * 10).toFixed(1) + " " + H + " L" + (X(precios[0].t) * 10).toFixed(1) + " " + H + " Z";
+    /*
+     * El techo y el suelo de lo que se está mirando.
+     *
+     * Del tramo elegido y no de toda la historia: se leen contra lo que se
+     * tiene delante, y un máximo que no está en el dibujo no se puede buscar.
+     */
+    precios.forEach(function (x) {
+      if (!alto || x.p > alto.p) alto = x;
+      if (!bajo || x.p < bajo.p) bajo = x;
+    });
+    if (alto.p === bajo.p) { alto = null; bajo = null; }
   }
 
-  const ALTO = 50;
+  /*
+   * Las cifras encima de cada barra solo cuando caben.
+   *
+   * A cinco años son veinte trimestres, y veinte rótulos de «115,8 mM» se
+   * pisan hasta volverse una mancha. Pasado ese punto quedan las barras, que es
+   * lo que se mira para ver la forma, y la cifra sale al pasar por encima.
+   */
+  const cabenCifras = puntos.length <= 11;
+
+  const ALTO = 62;
   const fila = function (titulo, serie, formato) {
     const vals = serie || [];
     const nums = puntos.map(function (x) { return vals[x.i]; }).filter(function (v) { return typeof v === "number" && !isNaN(v); });
@@ -1996,19 +2057,21 @@ function CruceDeTrimestres({ tnd }) {
       return fmt.num(v, Math.abs(v) < 10 ? 2 : 1);
     };
     return (
-      <div key={titulo} style={{ marginTop: 10 }}>
+      <div key={titulo} style={{ marginTop: 12 }}>
         <div style={{ fontFamily: fontData, fontSize: 9, letterSpacing: 1, color: C.tintaSuave, marginBottom: 2 }}>{titulo}</div>
         <div style={{ position: "relative", height: ALTO, borderBottom: "1px solid " + C.linea }}>
           {hayNeg && <div style={{ position: "absolute", left: 0, right: 0, top: cero, borderTop: "1px solid " + C.linea }} />}
           {puntos.map(function (x) {
             const v = vals[x.i];
             if (typeof v !== "number" || isNaN(v)) return null;
-            const alto = Math.max(2, Math.round((Math.abs(v) / tope) * (hayNeg ? ALTO / 2 : ALTO) * 0.82));
+            const h = Math.max(2, Math.round((Math.abs(v) / tope) * (hayNeg ? ALTO / 2 : ALTO) * 0.82));
             const arriba = v >= 0;
             return (
               <div key={x.i} title={x.etiqueta + ": " + comoTexto(v)}
-                style={{ position: "absolute", left: X(x.t) + "%", transform: "translateX(-50%)", top: arriba ? cero - alto : cero, height: alto, width: 14, background: arriba ? C.verde : C.rojo, borderRadius: 2, opacity: 0.55 }}>
-                <span style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", [arriba ? "bottom" : "top"]: "100%", fontFamily: fontData, fontSize: 9, fontWeight: 600, color: arriba ? C.tinta : C.rojo, whiteSpace: "nowrap" }}>{comoTexto(v)}</span>
+                style={{ position: "absolute", left: X(x.t) + "%", transform: "translateX(-50%)", top: arriba ? cero - h : cero, height: h, width: cabenCifras ? 14 : 8, background: arriba ? C.verde : C.rojo, borderRadius: 2, opacity: 0.55 }}>
+                {cabenCifras && (
+                  <span style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", [arriba ? "bottom" : "top"]: "100%", fontFamily: fontData, fontSize: 9, fontWeight: 600, color: arriba ? C.tinta : C.rojo, whiteSpace: "nowrap" }}>{comoTexto(v)}</span>
+                )}
               </div>
             );
           })}
@@ -2017,39 +2080,78 @@ function CruceDeTrimestres({ tnd }) {
     );
   };
 
+  // Con medio año o menos el día importa; con más, estorba.
+  const cortoPlazo = t1 - t0 < 200 * DIA;
   const diaCorto = function (ms) {
-    return new Date(ms).toLocaleDateString("es-ES", { month: "short", year: "2-digit" });
+    const f = new Date(ms);
+    return cortoPlazo
+      ? f.toLocaleDateString("es-ES", { day: "numeric", month: "short" })
+      : f.toLocaleDateString("es-ES", { month: "short", year: "2-digit" });
   };
   const marcas = [];
   for (let k = 0; k < 5; k++) marcas.push(t0 + ((t1 - t0) * k) / 4);
 
   // Si alguna fecha es la del cierre del trimestre y no la de su publicación,
   // esa barra está hasta dos meses a la izquierda de donde el mercado se enteró.
-  const sinPublicar = (tnd.publicadas || []).filter(function (p, i) {
-    return !p && (tnd.fechas || [])[i];
-  }).length;
+  const sinPublicar = puntos.filter(function (x) { return !(tnd.publicadas || [])[x.i]; }).length;
+
+  const rotuloPrecio = function (que, p, color) {
+    if (!p) return <span />;
+    return (
+      <span>
+        {que} <strong style={{ fontFamily: fontData, fontWeight: 700, color: color }}>{fmt.num(p.p)}</strong>{" · " + diaCorto(p.t)}
+      </span>
+    );
+  };
 
   return (
     <div style={{ marginTop: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
-        <div style={{ fontFamily: fontData, fontSize: 10, letterSpacing: 1, color: C.tintaSuave }}>LO QUE PUBLICÓ, SOBRE LO QUE HIZO EL PRECIO</div>
-        {precios.length > 1 && (
-          <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave }}>precio {fmt.num(minP)} – {fmt.num(maxP)}</div>
-        )}
+      <div style={{ fontFamily: fontData, fontSize: 10, letterSpacing: 1, color: C.tintaSuave, marginBottom: 6 }}>LO QUE PUBLICÓ, SOBRE LO QUE HIZO EL PRECIO</div>
+
+      <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 8 }}>
+        {VENTANAS.map(function (v) {
+          const puede = cabe(v);
+          const activa = v.etiqueta === ventana;
+          return (
+            <button key={v.etiqueta} type="button" disabled={!puede}
+              onClick={function () { setVentana(v.etiqueta); }}
+              title={puede ? null : "todavía no hay tanto historial"}
+              style={{
+                fontFamily: fontData, fontSize: 10, letterSpacing: 0.5,
+                padding: "3px 9px", borderRadius: 2,
+                cursor: puede ? "pointer" : "default",
+                border: "1px solid " + (activa ? C.tinta : C.linea),
+                background: activa ? C.tinta : "transparent",
+                color: activa ? C.blanco : (puede ? C.tintaSuave : C.linea),
+              }}>
+              {v.etiqueta}
+            </button>
+          );
+        })}
       </div>
 
       {precios.length > 1 ? (
-        <div style={{ position: "relative", marginTop: 4 }}>
-          <svg viewBox={"0 0 " + W + " " + H} preserveAspectRatio="none" style={{ width: "100%", height: H, display: "block" }}>
-            {marcas.map(function (m, k) {
-              return <line key={k} x1={X(m) * 10} x2={X(m) * 10} y1="0" y2={H} stroke={C.linea} strokeWidth="1" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />;
+        <div>
+          <div style={{ position: "relative" }}>
+            <svg viewBox={"0 0 " + W + " " + H} preserveAspectRatio="none" style={{ width: "100%", height: H, display: "block" }} aria-hidden="true">
+              {marcas.map(function (m, k) {
+                return <line key={k} x1={X(m) * 10} x2={X(m) * 10} y1="0" y2={H} stroke={C.linea} strokeWidth="1" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />;
+              })}
+              <path d={relleno} fill={C.verdeClaro} opacity="0.5" />
+              <path d={trazo} fill="none" stroke={C.tinta} strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+            </svg>
+            {puntos.map(function (x) {
+              return <div key={x.i} title={x.etiqueta} style={{ position: "absolute", top: 0, bottom: 0, left: X(x.t) + "%", width: 1, background: C.laton, opacity: 0.45 }} />;
             })}
-            <path d={relleno} fill={C.verdeClaro} opacity="0.5" />
-            <path d={trazo} fill="none" stroke={C.tinta} strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-          </svg>
-          {puntos.map(function (x) {
-            return <div key={x.i} title={x.etiqueta} style={{ position: "absolute", top: 0, bottom: 0, left: X(x.t) + "%", width: 1, background: C.laton, opacity: 0.45 }} />;
-          })}
+            {/* Los puntos van en HTML y no dentro del dibujo: el dibujo se estira
+                a lo ancho y un círculo de dentro saldría ovalado. */}
+            {alto && <div style={{ position: "absolute", left: X(alto.t) + "%", top: Y(alto.p), width: 7, height: 7, marginLeft: -3.5, marginTop: -3.5, borderRadius: "50%", background: C.verde }} />}
+            {bajo && <div style={{ position: "absolute", left: X(bajo.t) + "%", top: Y(bajo.p), width: 7, height: 7, marginLeft: -3.5, marginTop: -3.5, borderRadius: "50%", background: C.rojo }} />}
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, fontSize: 11, color: C.tintaSuave, marginTop: 2 }}>
+            {rotuloPrecio("máximo", alto, C.verde)}
+            {rotuloPrecio("mínimo", bajo, C.rojo)}
+          </div>
         </div>
       ) : (
         <p style={{ fontSize: 11, color: C.laton, margin: "6px 0 0" }}>
@@ -2061,7 +2163,7 @@ function CruceDeTrimestres({ tnd }) {
       {fila("MARGEN NETO", tnd.margenSerie, "pct")}
       {fila("BPA", tnd.epsSerie, "num")}
 
-      <div style={{ position: "relative", height: 14, marginTop: 2 }}>
+      <div style={{ position: "relative", height: 16, marginTop: 2 }}>
         {marcas.map(function (m, k) {
           return <span key={k} style={{ position: "absolute", left: X(m) + "%", transform: k === 0 ? "none" : k === 4 ? "translateX(-100%)" : "translateX(-50%)", fontFamily: fontData, fontSize: 9, color: C.tintaSuave, whiteSpace: "nowrap" }}>{diaCorto(m)}</span>;
         })}
@@ -2069,6 +2171,7 @@ function CruceDeTrimestres({ tnd }) {
 
       <p style={{ fontSize: 11, color: C.tintaSuave, margin: "8px 0 0", lineHeight: 1.5 }}>
         Cada barra cae el día que se publicó ese {tnd.modo === "anual" ? "ejercicio" : "trimestre"}, no el día que cerró: entre los dos hay hasta dos meses, y el precio solo puede reaccionar al segundo.
+        {!cabenCifras && " Con tantos a la vez las cifras no caben: pasa por encima de una barra para verla."}
         {sinPublicar > 0 && " De " + sinPublicar + (sinPublicar === 1 ? " no viene la fecha de publicación, así que esa va en el cierre del periodo y está a la izquierda de donde el mercado se enteró." : " no viene la fecha de publicación, así que esas van en el cierre del periodo y están a la izquierda de donde el mercado se enteró.")}
       </p>
     </div>

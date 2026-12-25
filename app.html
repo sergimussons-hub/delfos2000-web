@@ -1780,6 +1780,19 @@ function semDelta(act, ant) {
   return d > 0.005 ? "bien" : d >= -0.005 ? "regular" : "mal";
 }
 
+
+/*
+ * El día de una fecha de FMP o de ROIC, venga como venga.
+ *
+ * Unas vienen «2026-09-30» y otras «2026-10-28 16:31:02». Lo que hace
+ * falta es el día, y pasarlas por Date() en bruto las mueve de sitio según
+ * la zona horaria de quien mira.
+ */
+function diaDe(v) {
+  const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[0] : null;
+}
+
 function calcularTendenciaFilas(filasN, modo) {
   function suma(arr, campo) {
     let s = 0, n = 0;
@@ -1816,6 +1829,22 @@ function calcularTendenciaFilas(filasN, modo) {
     margenNetoAct: margen(nAct, vAct), margenNetoAnt: margen(nAnt, vAnt),
     ventasSerie: invertida.map(function (x) { return x.revenue; }),
     epsSerie: invertida.map(function (x) { return x.epsD; }),
+    /* El margen neto trimestre a trimestre, que es lo que dice si crecer
+       le está saliendo a cuenta: ventas arriba con margen abajo es vender
+       más barato, no ganar más. */
+    margenSerie: invertida.map(function (x) {
+      const v = x.revenue, n = x.netIncome;
+      return typeof v === "number" && typeof n === "number" && v ? n / v : null;
+    }),
+    /* Y cuándo se supo cada uno.
+
+       Hasta ahora solo sobrevivía el rótulo («T3-26»), y con un rótulo no se
+       puede poner una barra en un eje de tiempo. Va la fecha de publicación
+       y no la del cierre del trimestre: entre las dos hay hasta dos meses, y
+       dibujar el resultado el día que cerró el trimestre insinúa que el
+       precio se movía por una noticia que todavía no existía. */
+    fechas: invertida.map(function (x) { return x.fecha || null; }),
+    publicadas: invertida.map(function (x) { return Boolean(x.publicada); }),
     trimestres: invertida.map(function (x) { return x.etiqueta; }),
     fecha: new Date().toISOString(),
   };
@@ -1839,7 +1868,11 @@ async function tendencia12m(ticker, apiKey) {
   }
   const filas = datos.map(function (x) {
     const anio = String(x.calendarYear || String(x.date || "").slice(0, 4));
+    // FMP la ha escrito de tres maneras distintas con los años; se prueban todas.
+    const publicada = diaDe(elegir(x, ["filingDate", "fillingDate", "acceptedDate"]));
     return {
+      fecha: publicada || diaDe(x.date),
+      publicada: Boolean(publicada),
       revenue: x.revenue, netIncome: x.netIncome, operatingIncome: x.operatingIncome, grossProfit: x.grossProfit,
       epsD: elegir(x, ["epsDiluted", "epsdiluted", "eps"]),
       etiqueta: modo === "anual" ? anio : (x.period || "T?") + "-" + anio.slice(2),
@@ -1862,7 +1895,10 @@ async function tendenciaRoic(ticker, roicKey) {
   }
   const filas = datos.map(function (x) {
     const anio = String(x.fiscal_year || String(x.date || "").slice(0, 4));
+    const publicada = diaDe(elegir(x, ["filing_date", "date_filed", "filingDate"]));
     return {
+      fecha: publicada || diaDe(x.date),
+      publicada: Boolean(publicada),
       revenue: x.is_sales_revenue_turnover, netIncome: x.is_net_income, operatingIncome: x.is_oper_income, grossProfit: x.is_gross_profit,
       epsD: elegir(x, ["diluted_eps", "eps"]),
       etiqueta: modo === "anual" ? anio : (x.period_label || x.period || "T?"),
@@ -1898,6 +1934,146 @@ function Barras({ titulo, serie, etiquetas, formato }) {
   );
 }
 
+/*
+ * Los trimestres puestos sobre el precio.
+ *
+ * Las barras de antes iban en su propio dibujo, cada una con su eje, y para
+ * saber si el precio se movió por unos resultados había que mirar dos gráficos
+ * y poner las fechas de memoria. Aquí comparten eje de tiempo: cada barra cae
+ * el día que se publicó aquel trimestre, justo debajo del precio de ese día.
+ *
+ * Tres filas y no una: las ventas dicen si el negocio crece, el margen si crece
+ * ganando dinero, y el BPA lo que de eso llega a cada acción. Las tres contra
+ * el mismo precio son la pregunta entera.
+ */
+function CruceDeTrimestres({ tnd }) {
+  const DIA = 86400000;
+  const comoMs = function (f) {
+    const m = String(f || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+  };
+  const puntos = (tnd.fechas || []).map(function (f, i) {
+    return { t: comoMs(f), etiqueta: (tnd.trimestres || [])[i] || "", i: i };
+  }).filter(function (x) { return x.t !== null; });
+  if (puntos.length < 2) return null;
+
+  const precios = tnd.precios || [];
+  const bordes = puntos.map(function (x) { return x.t; });
+  if (precios.length) { bordes.push(precios[0].t); bordes.push(precios[precios.length - 1].t); }
+  const t0 = Math.min.apply(null, bordes) - 25 * DIA;
+  const t1 = Math.max.apply(null, bordes) + 25 * DIA;
+  // Un solo reparto del tiempo para el precio y para las barras: es lo que
+  // hace que mirar hacia abajo desde un pico del precio sea mirar su trimestre.
+  const X = function (ms) { return ((ms - t0) / (t1 - t0)) * 100; };
+
+  const W = 1000, H = 120, PAD = 12;
+  let trazo = null, relleno = null, minP = 0, maxP = 0;
+  if (precios.length > 1) {
+    const ps = precios.map(function (x) { return x.p; });
+    minP = Math.min.apply(null, ps);
+    maxP = Math.max.apply(null, ps);
+    const rango = maxP - minP || 1;
+    const Y = function (v) { return H - PAD - ((v - minP) / rango) * (H - PAD * 2); };
+    trazo = precios.map(function (x, i) {
+      return (i ? "L" : "M") + (X(x.t) * 10).toFixed(1) + " " + Y(x.p).toFixed(1);
+    }).join(" ");
+    relleno = trazo + " L" + (X(precios[precios.length - 1].t) * 10).toFixed(1) + " " + H + " L" + (X(precios[0].t) * 10).toFixed(1) + " " + H + " Z";
+  }
+
+  const ALTO = 50;
+  const fila = function (titulo, serie, formato) {
+    const vals = serie || [];
+    const nums = puntos.map(function (x) { return vals[x.i]; }).filter(function (v) { return typeof v === "number" && !isNaN(v); });
+    if (!nums.length) return null;
+    const tope = Math.max.apply(null, nums.map(Math.abs)) || 1;
+    const hayNeg = nums.some(function (v) { return v < 0; });
+    // Con algún valor negativo, el cero se va al medio y las barras salen hacia
+    // los dos lados. Sin negativos no hace falta y se aprovecha todo el alto.
+    const cero = hayNeg ? ALTO / 2 : ALTO;
+    const comoTexto = function (v) {
+      if (formato === "cap") return fmt.cap(v);
+      if (formato === "pct") return fmt.pct(v);
+      return fmt.num(v, Math.abs(v) < 10 ? 2 : 1);
+    };
+    return (
+      <div key={titulo} style={{ marginTop: 10 }}>
+        <div style={{ fontFamily: fontData, fontSize: 9, letterSpacing: 1, color: C.tintaSuave, marginBottom: 2 }}>{titulo}</div>
+        <div style={{ position: "relative", height: ALTO, borderBottom: "1px solid " + C.linea }}>
+          {hayNeg && <div style={{ position: "absolute", left: 0, right: 0, top: cero, borderTop: "1px solid " + C.linea }} />}
+          {puntos.map(function (x) {
+            const v = vals[x.i];
+            if (typeof v !== "number" || isNaN(v)) return null;
+            const alto = Math.max(2, Math.round((Math.abs(v) / tope) * (hayNeg ? ALTO / 2 : ALTO) * 0.82));
+            const arriba = v >= 0;
+            return (
+              <div key={x.i} title={x.etiqueta + ": " + comoTexto(v)}
+                style={{ position: "absolute", left: X(x.t) + "%", transform: "translateX(-50%)", top: arriba ? cero - alto : cero, height: alto, width: 14, background: arriba ? C.verde : C.rojo, borderRadius: 2, opacity: 0.55 }}>
+                <span style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", [arriba ? "bottom" : "top"]: "100%", fontFamily: fontData, fontSize: 9, fontWeight: 600, color: arriba ? C.tinta : C.rojo, whiteSpace: "nowrap" }}>{comoTexto(v)}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  const diaCorto = function (ms) {
+    return new Date(ms).toLocaleDateString("es-ES", { month: "short", year: "2-digit" });
+  };
+  const marcas = [];
+  for (let k = 0; k < 5; k++) marcas.push(t0 + ((t1 - t0) * k) / 4);
+
+  // Si alguna fecha es la del cierre del trimestre y no la de su publicación,
+  // esa barra está hasta dos meses a la izquierda de donde el mercado se enteró.
+  const sinPublicar = (tnd.publicadas || []).filter(function (p, i) {
+    return !p && (tnd.fechas || [])[i];
+  }).length;
+
+  return (
+    <div style={{ marginTop: 14 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
+        <div style={{ fontFamily: fontData, fontSize: 10, letterSpacing: 1, color: C.tintaSuave }}>LO QUE PUBLICÓ, SOBRE LO QUE HIZO EL PRECIO</div>
+        {precios.length > 1 && (
+          <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave }}>precio {fmt.num(minP)} – {fmt.num(maxP)}</div>
+        )}
+      </div>
+
+      {precios.length > 1 ? (
+        <div style={{ position: "relative", marginTop: 4 }}>
+          <svg viewBox={"0 0 " + W + " " + H} preserveAspectRatio="none" style={{ width: "100%", height: H, display: "block" }}>
+            {marcas.map(function (m, k) {
+              return <line key={k} x1={X(m) * 10} x2={X(m) * 10} y1="0" y2={H} stroke={C.linea} strokeWidth="1" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />;
+            })}
+            <path d={relleno} fill={C.verdeClaro} opacity="0.5" />
+            <path d={trazo} fill="none" stroke={C.tinta} strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          </svg>
+          {puntos.map(function (x) {
+            return <div key={x.i} title={x.etiqueta} style={{ position: "absolute", top: 0, bottom: 0, left: X(x.t) + "%", width: 1, background: C.laton, opacity: 0.45 }} />;
+          })}
+        </div>
+      ) : (
+        <p style={{ fontSize: 11, color: C.laton, margin: "6px 0 0" }}>
+          {tnd.porQueSinPrecios || "Sin el histórico de precios: las barras van en su fecha, pero no hay línea contra la que leerlas."}
+        </p>
+      )}
+
+      {fila("VENTAS", tnd.ventasSerie, "cap")}
+      {fila("MARGEN NETO", tnd.margenSerie, "pct")}
+      {fila("BPA", tnd.epsSerie, "num")}
+
+      <div style={{ position: "relative", height: 14, marginTop: 2 }}>
+        {marcas.map(function (m, k) {
+          return <span key={k} style={{ position: "absolute", left: X(m) + "%", transform: k === 0 ? "none" : k === 4 ? "translateX(-100%)" : "translateX(-50%)", fontFamily: fontData, fontSize: 9, color: C.tintaSuave }}>{diaCorto(m)}</span>;
+        })}
+      </div>
+
+      <p style={{ fontSize: 11, color: C.tintaSuave, margin: "8px 0 0", lineHeight: 1.5 }}>
+        Cada barra cae el día que se publicó ese {tnd.modo === "anual" ? "ejercicio" : "trimestre"}, no el día que cerró: entre los dos hay hasta dos meses, y el precio solo puede reaccionar al segundo.
+        {sinPublicar > 0 && " De " + sinPublicar + (sinPublicar === 1 ? " no viene la fecha de publicación, así que esa va en el cierre del periodo y está a la izquierda de donde el mercado se enteró." : " no viene la fecha de publicación, así que esas van en el cierre del periodo y están a la izquierda de donde el mercado se enteró.")}
+      </p>
+    </div>
+  );
+}
 function Tendencia({ actual, onCalcular, calculando }) {
   const tnd = actual.tendencia || null;
   return (
@@ -1928,10 +2104,17 @@ function Tendencia({ actual, onCalcular, calculando }) {
               <Dato etiqueta="Margen neto" valor={fmt.pct(tnd.margenNetoAnt) + " → " + fmt.pct(tnd.margenNetoAct)} estado={semDelta(tnd.margenNetoAct, tnd.margenNetoAnt)} tooltip="Evolución del margen neto entre ambos periodos, con todo incluido: intereses, impuestos y extraordinarios." />
             </div>
           </div>
-          <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
-            <Barras titulo={"Ventas por " + (tnd.modo === "anual" ? "ejercicio (moneda de la empresa)" : "trimestre")} serie={tnd.ventasSerie} etiquetas={tnd.trimestres} formato="cap" />
-            <Barras titulo={"EPS por " + (tnd.modo === "anual" ? "ejercicio" : "trimestre")} serie={tnd.epsSerie} etiquetas={tnd.trimestres} formato="num" />
-          </div>
+          {/* Lo calculado antes de que se guardara la fecha no se puede poner en
+              un eje de tiempo. Esas fichas siguen viendo las barras de siempre
+              hasta que se recalculen, en vez de quedarse sin nada. */}
+          {(tnd.fechas || []).filter(Boolean).length >= 2 ? (
+            <CruceDeTrimestres tnd={tnd} />
+          ) : (
+            <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+              <Barras titulo={"Ventas por " + (tnd.modo === "anual" ? "ejercicio (moneda de la empresa)" : "trimestre")} serie={tnd.ventasSerie} etiquetas={tnd.trimestres} formato="cap" />
+              <Barras titulo={"EPS por " + (tnd.modo === "anual" ? "ejercicio" : "trimestre")} serie={tnd.epsSerie} etiquetas={tnd.trimestres} formato="num" />
+            </div>
+          )}
         </div>
       ) : (
         <p style={{ fontSize: 12, color: C.tintaSuave, margin: "8px 0 0", lineHeight: 1.5 }}>
@@ -2077,6 +2260,41 @@ function normalizarSeriePrecios(arr) {
   });
   out.sort(function (a, b) { return a.t - b.t; });
   return out;
+}
+
+/*
+ * Los cierres de cada semana, para el gráfico de los trimestres.
+ *
+ * Diarios serían quinientos puntos por empresa dentro de lo que se guarda en
+ * el servidor, y a dos años vista no se distinguen de los semanales: el
+ * dibujo sale igual y la ficha pesa cinco veces menos.
+ *
+ * Sale de la misma serie que ya tienen la tira de los tres días y el gráfico
+ * de la cartera, así que no gasta ni una consulta más si alguna la ha pedido
+ * en el último cuarto de hora.
+ */
+/*
+ * Un cierre por semana, el último de cada una.
+ *
+ * Aparte de quien pide la serie porque es lo único que aquí se puede
+ * equivocar, y equivocarse sale un dibujo creíble: quedarse el primero de
+ * la semana en vez del último adelanta cada punto cuatro días.
+ */
+function unoPorSemana(serie, desdeMs) {
+  const fuera = [];
+  let semana = null;
+  (serie || []).forEach(function (x) {
+    if (x.t < desdeMs) return;
+    // Lunes de su semana: así dos cierres de la misma semana caen en el mismo cajón.
+    const d = new Date(x.t);
+    const lunes = x.t - ((d.getUTCDay() + 6) % 7) * 86400000;
+    if (semana !== lunes) { fuera.push({ t: x.t, p: x.p }); semana = lunes; }
+    else fuera[fuera.length - 1] = { t: x.t, p: x.p };
+  });
+  return fuera;
+}
+async function cierresSemanales(ticker, apiKey, desdeMs) {
+  return unoPorSemana(await serieHistorica(ticker, apiKey), desdeMs);
 }
 
 async function preciosHistoricosFmp(ticker, apiKey) {
@@ -5037,6 +5255,23 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
       const tnd = actual.fuente === "roic"
         ? await tendenciaRoic(actual.ticker, roicKey)
         : await tendencia12m(actual.ticker, apiKey);
+      /*
+       * El precio, para poder poner los trimestres encima.
+       *
+       * Aparte y con su propio try: si falla, la tendencia que acaba de salir
+       * bien no se pierde por no haber podido dibujar una línea. Se guarda el
+       * motivo para enseñarlo donde iría el gráfico.
+       */
+      const primera = (tnd.fechas || []).filter(Boolean)[0];
+      if (primera && apiKey) {
+        try {
+          tnd.precios = await cierresSemanales(actual.ticker, apiKey, new Date(primera + "T00:00:00Z").getTime() - 60 * 86400000);
+        } catch (e) {
+          tnd.porQueSinPrecios = "No se ha podido traer el histórico de precios: " + e.message;
+        }
+      } else if (!apiKey) {
+        tnd.porQueSinPrecios = "El histórico de precios sale de FMP, y aquí no hay clave de FMP puesta.";
+      }
       const actualizado = { ...actual, tendencia: tnd };
       setActual(actualizado);
       setAnalisis({ ...analisis, [actual.ticker]: actualizado });

@@ -299,6 +299,7 @@ const TEXTOS = {
     "MARGEN NETO": "MARGE NET",
     "Margen operativo": "Marge operatiu",
     "máximo": "màxim",
+    "Media del índice cuantitativo y el cualitativo, los dos de su ficha. Con «—», falta alguno de los dos: se piden desde Análisis.": "Mitjana de l'índex quantitatiu i el qualitatiu, tots dos de la seva fitxa. Amb «—», en falta algun dels dos: es demanen des d'Anàlisi.",
     "Mejor esperar o descartar por ahora": "Millor esperar o descartar per ara",
     "mejor:": "millor:",
     "METODOLOGÍA Y FUENTES": "METODOLOGIA I FONTS",
@@ -750,6 +751,7 @@ const TEXTOS = {
     "MARGEN NETO": "NET MARGIN",
     "Margen operativo": "Operating margin",
     "máximo": "maximum",
+    "Media del índice cuantitativo y el cualitativo, los dos de su ficha. Con «—», falta alguno de los dos: se piden desde Análisis.": "Average of the quantitative and the qualitative index, both from its card. With «—», one of the two is missing: they are asked for from Analysis.",
     "Mejor esperar o descartar por ahora": "Better to wait or set aside for now",
     "mejor:": "best:",
     "METODOLOGÍA Y FUENTES": "METHODOLOGY AND SOURCES",
@@ -2276,7 +2278,7 @@ function Contrastes({ a }) {
 function Indices({ actual, onCalcular, calculando, serie, pidiendoSerie, onPedirSerie }) {
   const cuant = notaCuantitativa(actual);
   const cual = actual.cualitativa || null;
-  const global = cuant && cual ? Math.round((cuant.nota + cual.nota) / 2) : null;
+  const global = notaGlobalDe(actual);
   return (
     <div style={{ marginTop: 16, display: "flex", flexWrap: "wrap", gap: 12 }}>
       <div style={{ flex: "1 1 260px", background: C.blanco, border: "1.5px solid " + C.tinta, borderRadius: 6, padding: "14px 16px" }}>
@@ -2447,7 +2449,7 @@ function escaparHTML(s) {
 function construirInformeHTML(a) {
   const cuant = notaCuantitativa(a);
   const cual = a.cualitativa || null;
-  const nGlobal = cuant && cual ? Math.round((cuant.nota + cual.nota) / 2) : null;
+  const nGlobal = notaGlobalDe(a);
   const colorSem = { bien: "#1E6B4E", regular: "#8A6D1F", mal: "#B3372E" };
   const textoSem = { bien: "bien", regular: "regular", mal: "flojo" };
   const f = a.filtro || {};
@@ -3845,6 +3847,21 @@ function Radar({ apiKey, roicKey, analisis, setAnalisis, abrirAnalisis, anthropi
 // ---------- Seguimiento activo: historial nota/precio y señales value ----------
 
 function notaDe(a) { const c = a ? notaCuantitativa(a) : null; return c ? c.nota : null; }
+
+/*
+ * La nota global de una empresa: mitad números, mitad negocio.
+ *
+ * Sin una de las dos no hay media, y por eso devuelve null en vez de apañarse
+ * con la que haya. Una media hecha con la mitad de los datos no es una media
+ * prudente, es otra nota con el mismo nombre: una empresa con 80 en números y
+ * sin cualitativo saldría empatada con otra que tiene 80 en las dos, y la
+ * segunda está mucho mejor estudiada.
+ */
+function notaGlobalDe(a) {
+  const c = a ? notaCuantitativa(a) : null;
+  const q = a && a.cualitativa && typeof a.cualitativa.nota === "number" ? a.cualitativa.nota : null;
+  return c && q != null ? Math.round((c.nota + q) / 2) : null;
+}
 
 function senalValue(ant, ult) {
   if (!ant || !ult || ant.nota == null || ult.nota == null || !ant.precio || !ult.precio) return null;
@@ -7696,10 +7713,16 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
     const invertido = tieneCoste ? p.acciones * p.precioCompra : null;
     const res = valor !== null && invertido !== null ? valor - invertido : null;
     const resPct = res !== null ? res / invertido : null;
-    return { ...p, actualP: actualP, valor: valor, res: res, resPct: resPct, tieneCoste: tieneCoste };
+    /*
+     * Y la nota de su ficha, si la tiene. La cartera no la calcula: la lee de
+     * lo que ya se analizó en su día, que es donde se pide y donde se paga.
+     */
+    return { ...p, actualP: actualP, valor: valor, res: res, resPct: resPct, tieneCoste: tieneCoste,
+      nota: notaGlobalDe(analisis && analisis[p.ticker]) };
   });
   const filasCarteraVista = ordenCar ? ordenarPor(filasCartera, ordenCar, {
     ticker: function (p) { return p.ticker; },
+    nota: function (p) { return p.nota; },
     acciones: function (p) { return p.acciones; },
     medio: function (p) { return p.precioCompra; },
     actual: function (p) { return p.actualP; },
@@ -7764,6 +7787,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
               <thead>
                 <tr style={{ borderBottom: `2px solid ${C.tinta}`, fontFamily: fontData, fontSize: 11, color: C.tintaSuave }}>
                   <Th id="ticker" orden={ordenCar} alternar={alternarCar} alineado="left">{T("TICKER")}</Th>
+                  <Th id="nota" orden={ordenCar} alternar={alternarCar} titulo={T("Media del índice cuantitativo y el cualitativo, los dos de su ficha. Con «—», falta alguno de los dos: se piden desde Análisis.")}>{T("GLOBAL")}</Th>
                   <Th id="acciones" orden={ordenCar} alternar={alternarCar}>{T("ACCIONES")}</Th>
                   <Th id="medio" orden={ordenCar} alternar={alternarCar}>{T("P. MEDIO")}</Th>
                   <Th id="actual" orden={ordenCar} alternar={alternarCar}>{T("P. ACTUAL")}</Th>
@@ -7794,6 +7818,9 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                           {p.ticker}
                         </button>
                       </td>
+                      {/* El mismo número y los mismos colores que en Seguimiento: una
+                          nota que cambiara de cara según la pestaña sería otra nota. */}
+                      <td style={{ padding: "10px 12px", textAlign: "right", fontFamily: fontData, fontWeight: 700, color: colorNota(p.nota) }}>{p.nota == null ? "—" : p.nota}</td>
                       <td style={{ padding: "10px 12px", textAlign: "right", fontFamily: fontData }}>{fmt.num(p.acciones, p.acciones % 1 ? 2 : 0)}</td>
                       <td style={{ padding: "10px 12px", textAlign: "right", fontFamily: fontData }}>{fmt.num(p.precioCompra)}</td>
                       {/*
@@ -7831,7 +7858,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                     </tr>
                     {estaAbierta && (
                       <tr style={{ borderBottom: `1px dotted ${C.linea}` }}>
-                        <td colSpan={7} style={{ padding: "0 12px 14px", background: C.papel }}>
+                        <td colSpan={8} style={{ padding: "0 12px 14px", background: C.papel }}>
                           <div style={{ display: "flex", gap: 22, flexWrap: "wrap", alignItems: "flex-start", fontSize: 12 }}>
 
                             <div>
@@ -7925,7 +7952,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                   <td style={{ padding: "10px 12px" }}>{T("TOTAL")}</td>
                   {/* Si alguna posicion no trae coste, el total no la cuenta: hay que
                       decirlo aqui, que es donde se mira la cifra. */}
-                  <td colSpan={2} style={{ padding: "10px 12px", textAlign: "right", color: C.tintaSuave, fontWeight: 400 }}>
+                  <td colSpan={3} style={{ padding: "10px 12px", textAlign: "right", color: C.tintaSuave, fontWeight: 400 }}>
                    {T("invertido:")} {fmt.num(totalInvertido)}
                     {sinCoste > 0 && (
                       <span style={{ display: "block", fontSize: 11 }}>
@@ -7950,7 +7977,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                   */}
                 {(dinero.moneda || dinero.mezcla || sinCambio > 0) && (
                   <tr>
-                    <td colSpan={7} style={{ padding: "8px 12px", fontSize: 11, color: C.tintaSuave, borderTop: `1px dotted ${C.linea}` }}>
+                    <td colSpan={8} style={{ padding: "8px 12px", fontSize: 11, color: C.tintaSuave, borderTop: `1px dotted ${C.linea}` }}>
                       {dinero.mezcla ? (
                         <span>
                          {T("Hay posiciones en")} {dinero.monedas.join(", ")}{T(". El total está convertido a")} {dinero.base || T("la moneda base de tu cuenta")} {T("al cambio de hoy, así que no cuenta lo que haya hecho la divisa desde cada compra.")}

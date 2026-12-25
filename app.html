@@ -2039,7 +2039,7 @@ function CruceDeTrimestres({ tnd }) {
    * pisan hasta volverse una mancha. Pasado ese punto quedan las barras, que es
    * lo que se mira para ver la forma, y la cifra sale al pasar por encima.
    */
-  const cabenCifras = puntos.length <= 11;
+  const cabenCifras = puntos.length <= 14;
 
   const ALTO = 62;
   const fila = function (titulo, serie, formato) {
@@ -2094,6 +2094,19 @@ function CruceDeTrimestres({ tnd }) {
   // Si alguna fecha es la del cierre del trimestre y no la de su publicación,
   // esa barra está hasta dos meses a la izquierda de donde el mercado se enteró.
   const sinPublicar = puntos.filter(function (x) { return !(tnd.publicadas || [])[x.i]; }).length;
+
+  /*
+   * Cuando el precio empieza más tarde que los trimestres.
+   *
+   * Pasa de verdad: una empresa que salió a bolsa hace dos años publica
+   * cuentas de antes —venían en el folleto— y no tiene precio de aquellos
+   * días porque no cotizaba. El dibujo queda con media línea, y media línea
+   * sin explicación se lee como un fallo nuestro.
+   */
+  const precioEmpieza = precios.length ? precios[0].t : null;
+  const trimestresHuerfanos = precioEmpieza
+    ? puntos.filter(function (x) { return x.t < precioEmpieza; }).length
+    : 0;
 
   const rotuloPrecio = function (que, p, color) {
     if (!p) return <span />;
@@ -2172,6 +2185,7 @@ function CruceDeTrimestres({ tnd }) {
       <p style={{ fontSize: 11, color: C.tintaSuave, margin: "8px 0 0", lineHeight: 1.5 }}>
         Cada barra cae el día que se publicó ese {tnd.modo === "anual" ? "ejercicio" : "trimestre"}, no el día que cerró: entre los dos hay hasta dos meses, y el precio solo puede reaccionar al segundo.
         {!cabenCifras && " Con tantos a la vez las cifras no caben: pasa por encima de una barra para verla."}
+        {trimestresHuerfanos > 0 && " La fuente no tiene precio antes del " + new Date(precioEmpieza).toLocaleDateString("es-ES") + ", así que " + (trimestresHuerfanos === 1 ? "el trimestre anterior sale" : "los " + trimestresHuerfanos + " trimestres anteriores salen") + " sin línea encima: suele ser que la empresa todavía no cotizaba."}
         {sinPublicar > 0 && " De " + sinPublicar + (sinPublicar === 1 ? " no viene la fecha de publicación, así que esa va en el cierre del periodo y está a la izquierda de donde el mercado se enteró." : " no viene la fecha de publicación, así que esas van en el cierre del periodo y están a la izquierda de donde el mercado se enteró.")}
       </p>
     </div>

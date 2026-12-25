@@ -2193,6 +2193,16 @@ function CruceDeTrimestres({ tnd }) {
 }
 function Tendencia({ actual, onCalcular, calculando }) {
   const tnd = actual.tendencia || null;
+  /*
+   * Las dos maneras de mirarlo, y se elige.
+   *
+   * Sobre el precio se ve si el mercado reaccionó a lo que se publicó. Por
+   * separado se ve la forma de cada serie sin que el eje de tiempo la
+   * estire ni la encoja: ocho barras igual de anchas y en fila. No es la
+   * misma pregunta, así que no sobra ninguna de las dos.
+   */
+  const [vista, setVista] = useState("precio");
+  const puedeCruce = Boolean(tnd) && (tnd.fechas || []).filter(Boolean).length >= 2;
   return (
     <div style={{ marginTop: 12, background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "14px 16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
@@ -2222,9 +2232,29 @@ function Tendencia({ actual, onCalcular, calculando }) {
             </div>
           </div>
           {/* Lo calculado antes de que se guardara la fecha no se puede poner en
-              un eje de tiempo. Esas fichas siguen viendo las barras de siempre
-              hasta que se recalculen, en vez de quedarse sin nada. */}
-          {(tnd.fechas || []).filter(Boolean).length >= 2 ? (
+              un eje de tiempo. Esas fichas no tienen dónde elegir: ven las
+              barras de siempre hasta que se recalculen, en vez de quedarse
+              sin nada. */}
+          {puedeCruce && (
+            <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 10 }}>
+              {[["precio", "SOBRE EL PRECIO"], ["sueltas", "POR SEPARADO"]].map(function (par) {
+                const activa = vista === par[0];
+                return (
+                  <button key={par[0]} type="button" onClick={function () { setVista(par[0]); }}
+                    style={{
+                      fontFamily: fontData, fontSize: 10, letterSpacing: 0.5,
+                      padding: "3px 9px", borderRadius: 2, cursor: "pointer",
+                      border: "1px solid " + (activa ? C.tinta : C.linea),
+                      background: activa ? C.tinta : "transparent",
+                      color: activa ? C.blanco : C.tintaSuave,
+                    }}>
+                    {par[1]}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {puedeCruce && vista === "precio" ? (
             <CruceDeTrimestres tnd={tnd} />
           ) : (
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>

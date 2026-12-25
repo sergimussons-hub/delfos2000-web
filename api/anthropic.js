@@ -1,4 +1,5 @@
 import { cookieDePeticion, guardarComun, hayAlmacen, leerComun, leerSesion } from '../lib/auth.js';
+import { CLAVE_AJUSTES, claveDe, horasDe, todaviaVale } from '../lib/compartir.js';
 
 /*
  * Puente hacia Anthropic, igual que los de FMP y ROIC.
@@ -39,27 +40,21 @@ const TOPE_SALIDA = 4000;
 const ESPERA = 55000;
 
 /*
- * Cuánto vale una respuesta ya dada sobre una empresa.
+ * Cuánto vale una respuesta ya dada, según lo haya puesto quien administra.
  *
- * Doce horas. Lo que mide el análisis cualitativo —foso, potencial, gestión—
- * no cambia de un día para otro; lo que sí cambia son las noticias, y por eso
- * no es una semana. Quien quiera una recién hecha tiene el botón de rehacer,
- * que salta esto.
+ * No está escrito aquí: según para qué se use Delfos, «fresco» es un día o es
+ * un mes. Si el almacén no contesta, el plazo de por defecto, que es lo mismo
+ * que hace el resto del fichero con esto: un ahorro que falla no puede dejar
+ * sin respuesta a nadie.
  */
-const VALE_HORAS = 12;
-
-/*
- * De qué se guarda respuesta común y con qué nombre.
- *
- * La clave la arma el servidor, no el navegador: si viniera de fuera, bastaría
- * con pedir otro nombre para leer o pisar lo que no toca. Del cuerpo solo se
- * acepta el tipo y el ticker, y el ticker se limpia.
- */
-function claveComun(compartir) {
-	if (!compartir || compartir.tipo !== 'cualitativa') return null;
-	const t = String(compartir.ticker || '').trim().toUpperCase();
-	if (!t || t.length > 15 || !/^[A-Z0-9.\-]+$/.test(t)) return null;
-	return `cualitativa:v1:${t}`;
+async function horasConfiguradas() {
+	try {
+		const a = await leerComun(CLAVE_AJUSTES);
+		return horasDe(a && a.compartir);
+	} catch (e) {
+		console.error('compartir: leer ajustes', e);
+		return horasDe(null);
+	}
 }
 
 export default async function handler(req, res) {
@@ -114,28 +109,33 @@ export default async function handler(req, res) {
 	delete cuerpo.compartir;
 	delete cuerpo.forzar;
 
-	const clave_comun = claveComun(compartir);
-	if (clave_comun && !forzar && hayAlmacen()) {
-		try {
-			const ya = await leerComun(clave_comun);
-			const horas = ya && ya.cuando ? (Date.now() - ya.cuando) / 3600000 : null;
-			if (ya && ya.respuesta && horas != null && horas < VALE_HORAS) {
-				res.setHeader('Cache-Control', 'no-store');
-				// El mismo cuerpo que daría el modelo, con una marca de que no se le ha preguntado.
-				return res.status(200).json({ ...ya.respuesta, compartida: { cuando: ya.cuando } });
-			}
-		} catch (e) {
-			// Si el almacén no contesta, se pregunta y ya está: esto es un ahorro, no un requisito.
-			console.error('cualitativa compartida: leer', e);
-		}
-	}
-
 	const pedido = {
 		...cuerpo,
 		max_tokens: Math.min(TOPE_SALIDA, Math.max(1, Number(cuerpo.max_tokens) || 1000)),
 		// El modo de navegador no pinta nada aquí: esto ya no sale de un navegador.
 		stream: false,
 	};
+
+	/*
+	 * La clave sale de lo que se le va a preguntar al modelo, ya armado.
+	 *
+	 * Sacarla de lo que llegó dejaría fuera el recorte de max_tokens, y dos
+	 * peticiones que acaban siendo la misma pregunta se guardarían por separado.
+	 */
+	const clave_comun = claveDe(compartir, pedido);
+	if (clave_comun && !forzar && hayAlmacen()) {
+		try {
+			const ya = await leerComun(clave_comun);
+			if (todaviaVale(ya, await horasConfiguradas())) {
+				res.setHeader('Cache-Control', 'no-store');
+				// El mismo cuerpo que daría el modelo, con una marca de que no se le ha preguntado.
+				return res.status(200).json({ ...ya.respuesta, compartida: { cuando: ya.cuando } });
+			}
+		} catch (e) {
+			// Si el almacén no contesta, se pregunta y ya está: esto es un ahorro, no un requisito.
+			console.error('respuesta compartida: leer', e);
+		}
+	}
 
 	// Si tarda más de lo que aguanta la función, se corta aquí y se dice. Dejarlo
 	// correr acabaría en un error de plataforma sin explicación.
@@ -157,7 +157,7 @@ export default async function handler(req, res) {
 
 		/*
 		 * Y se guarda para quien pregunte después. Solo lo que ha salido bien:
-		 * guardar un error sería repartirlo durante doce horas.
+		 * guardar un error sería repartirlo durante todo el plazo.
 		 */
 		if (clave_comun && upstream.ok && hayAlmacen()) {
 			try {
@@ -166,7 +166,7 @@ export default async function handler(req, res) {
 					await guardarComun(clave_comun, { cuando: Date.now(), respuesta });
 				}
 			} catch (e) {
-				console.error('cualitativa compartida: guardar', e);
+				console.error('respuesta compartida: guardar', e);
 			}
 		}
 

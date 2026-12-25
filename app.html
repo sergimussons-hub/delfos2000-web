@@ -758,6 +758,7 @@ Sé concreto, cita cifras cuando las tengas, y evita el relleno. Tono sobrio, de
       max_tokens: 2000,
       messages: [{ role: "user", content: prompt }],
       tools: [{ type: "web_search_20250305", name: "web_search" }],
+      compartir: { tipo: "briefing", dia: diaDeHoy() },
     }),
   });
   if (!resp.ok) {
@@ -766,6 +767,11 @@ Sé concreto, cita cifras cuando las tengas, y evita el relleno. Tono sobrio, de
   }
   const data = await resp.json();
   return (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
+}
+
+/* El día de hoy, para separar lo que depende del día. */
+function diaDeHoy() {
+  return new Date().toISOString().slice(0, 10);
 }
 
 // ---------- Render sencillo de markdown ----------
@@ -2068,7 +2074,7 @@ function CruceDeTrimestres({ tnd }) {
             const arriba = v >= 0;
             return (
               <div key={x.i} title={x.etiqueta + ": " + comoTexto(v)}
-                style={{ position: "absolute", left: X(x.t) + "%", transform: "translateX(-50%)", top: arriba ? cero - h : cero, height: h, width: cabenCifras ? 14 : 8, background: arriba ? C.verde : C.rojo, borderRadius: 2, opacity: 0.55 }}>
+                style={{ position: "absolute", left: X(x.t) + "%", transform: "translateX(-50%)", top: arriba ? cero - h : cero, height: h, width: cabenCifras ? 35 : 20, background: arriba ? C.verde : C.rojo, borderRadius: 2, opacity: 0.55 }}>
                 {cabenCifras && (
                   <span style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", [arriba ? "bottom" : "top"]: "100%", fontFamily: fontData, fontSize: 9, fontWeight: 600, color: arriba ? C.tinta : C.rojo, whiteSpace: "nowrap" }}>{comoTexto(v)}</span>
                 )}
@@ -2747,6 +2753,7 @@ async function generarAnalisisRadar(filas, anthropicKey) {
       max_tokens: 1000,
       messages: [{ role: "user", content: promptRadar(filas) }],
       tools: [{ type: "web_search_20250305", name: "web_search" }],
+      compartir: { tipo: "radar", dia: diaDeHoy() },
     }),
   });
   if (!resp.ok) {
@@ -3751,6 +3758,7 @@ async function cadenaDeValor(empresa, anthropicKey) {
       max_tokens: 4000,
       messages: [{ role: "user", content: prompt }],
       tools: [{ type: "web_search_20250305", name: "web_search" }],
+      compartir: { tipo: "cadena", ticker: empresa },
     }),
   });
   if (!resp.ok) {
@@ -7199,6 +7207,61 @@ function Ajustes({ apiKey, setApiKey, roicKey, setRoicKey, roicProxy, setRoicPro
   const [recuperado, setRecuperado] = useState(null);
 
   /*
+   * Cuánto se reaprovecha lo que ya ha pensado el modelo.
+   *
+   * Delfos lo usan varias personas y muchas preguntas son la misma. La
+   * primera la paga quien la hace; las siguientes salen de lo guardado y no
+   * cuestan nada. Cuánto dura eso es lo único que se decide aquí.
+   *
+   * Vive en el servidor y no en este navegador: es una regla de la casa, y
+   * si cada uno tuviera la suya no habría nada compartido que valiera.
+   */
+  const [plazo, setPlazo] = useState(null);
+  const [plazos, setPlazos] = useState([]);
+  const [guardandoPlazo, setGuardandoPlazo] = useState(false);
+
+  useEffect(function () {
+    let viva = true;
+    fetch("/api/config")
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!viva || !j || !j.ok) return;
+        setPlazo(j.compartir);
+        setPlazos(j.plazos || []);
+      })
+      .catch(function () { /* sin ajuste a la vista, el servidor usa el suyo */ });
+    return function () { viva = false; };
+  }, []);
+
+  const cambiarPlazo = function (valor) {
+    const antes = plazo;
+    setPlazo(valor);
+    setGuardandoPlazo(true);
+    fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ compartir: valor }),
+    })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        setGuardandoPlazo(false);
+        if (!x.ok || !x.j.ok) {
+          // Volver a lo que había: dejarlo cambiado en la pantalla y no en el
+          // servidor es la peor de las dos mentiras posibles.
+          setPlazo(antes);
+          setAviso((x.j && x.j.error) || "No se ha podido guardar el ajuste.");
+          return;
+        }
+        setAviso("Guardado. A partir de ahora, una respuesta ya hecha vale " + (valor === "siempre" ? "hasta que alguien la rehaga." : "ese plazo."));
+      })
+      .catch(function (e) {
+        setGuardandoPlazo(false);
+        setPlazo(antes);
+        setAviso("No se ha podido guardar el ajuste: " + e.message);
+      });
+  };
+
+  /*
    * Una copia en un archivo.
    *
    * Es lo único que no depende ni de este navegador ni del servidor, y por eso
@@ -7248,6 +7311,29 @@ function Ajustes({ apiKey, setApiKey, roicKey, setRoicKey, roicProxy, setRoicPro
           Las claves se cambian en Vercel, en las variables del proyecto: <strong>FMP_API_KEY</strong>, <strong>ROIC_API_KEY</strong> y <strong>ANTHROPIC_API_KEY</strong>. La del modelo es de pago por uso y la paga quien administra, así que el gasto de todos va a la misma cuenta.
         </p>
       </div>
+
+      {/* Lo que ya se ha pensado una vez. Solo sale si el servidor contesta:
+          si no hay almacén, no hay nada compartido que regular. */}
+      {plazo && (
+        <div style={{ marginTop: 24, background: C.blanco, border: `1px solid ${C.linea}`, borderRadius: 6, padding: "16px 20px" }}>
+          <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1, marginBottom: 8 }}>LO QUE YA ESTÁ PENSADO</div>
+          <p style={{ fontSize: 13, color: C.tintaSuave, margin: "0 0 12px", lineHeight: 1.5 }}>
+            Cuando alguien pide un análisis cualitativo, una cadena de valor, el briefing o el análisis del radar, la respuesta se guarda. Si otra persona pide exactamente lo mismo dentro del plazo, se le da la guardada y no se vuelve a pagar. El botón de rehacer salta esto siempre.
+          </p>
+          <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13 }}>
+            <span>Una respuesta ya hecha vale</span>
+            <select value={plazo} disabled={guardandoPlazo}
+              onChange={function (e) { cambiarPlazo(e.target.value); }}
+              style={{ fontFamily: fontData, fontSize: 12, padding: "4px 8px", borderRadius: 3, border: "1px solid " + C.linea, background: C.papel, color: C.tinta }}>
+              {plazos.map(function (p) { return <option key={p.valor} value={p.valor}>{p.etiqueta}</option>; })}
+            </select>
+            {guardandoPlazo && <span style={{ fontSize: 12, color: C.tintaSuave }}>guardando…</span>}
+          </label>
+          <p style={{ fontSize: 12, color: C.tintaSuave, margin: "12px 0 0", lineHeight: 1.5 }}>
+            Dos avisos, para que el plazo se elija sabiendo lo que hace. El análisis cualitativo y el briefing miran noticias: con un plazo largo, de vez en cuando se leerá una «noticia» de hace días. Y el briefing lleva dentro la cartera de quien lo pide, así que solo se aprovecha entre dos personas cuyo universo de empresas sea idéntico; cuando eso pasa, lo que vuelve está hecho con los mismos datos que ya tenían las dos.
+          </p>
+        </div>
+      )}
 
       {/* El interruptor del diagnóstico. Apagado casi siempre: solo hace falta
           cuando algo va mal, y una herramienta que enseña siempre sus tripas se

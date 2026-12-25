@@ -71,6 +71,7 @@ const TEXTOS = {
     " señales value detectadas: ": " senyals value detectats: ",
     " sin línea encima: suele ser que la empresa todavía no cotizaba.": " sense línia a sobre: sol ser que l'empresa encara no cotitzava.",
     " trimestres anteriores salen": " trimestres anteriors surten",
+    " y ": " i ",
     "— el PER bajo engaña. Sobre el beneficio medio, el PER real sería ≈": "— el PER baix enganya. Sobre el benefici mitjà, el PER real seria ≈",
     "— los múltiplos altos engañan, y aquí es donde el value investor mira dos veces.": "— els múltiples alts enganyen, i aquí és on l'inversor value s'ho mira dues vegades.",
     "— merecen ficha completa en Análisis.": "— mereixen fitxa completa a Anàlisi.",
@@ -297,12 +298,14 @@ const TEXTOS = {
     "Margen neto": "Marge net",
     "MARGEN NETO": "MARGE NET",
     "Margen operativo": "Marge operatiu",
+    "máximo": "màxim",
     "Mejor esperar o descartar por ahora": "Millor esperar o descartar per ara",
     "mejor:": "millor:",
     "METODOLOGÍA Y FUENTES": "METODOLOGIA I FONTS",
     "MI CUENTA DE IBKR": "EL MEU COMPTE D'IBKR",
     "Mide qué grandes valores llevan meses batiendo al índice de forma sostenida — el terreno de caza de la tendencia sólida.": "Mesura quins grans valors porten mesos batent l'índex de manera sostinguda — el terreny de caça de la tendència sòlida.",
     "Midiendo…": "Mesurant…",
+    "mínimo": "mínim",
     "Mirad esta: el margen lleva seis trimestres subiendo y el precio no se ha enterado.": "Mireu aquesta: el marge porta sis trimestres pujant i el preu no se n'ha assabentat.",
     "Necesitas la clave de FMP en Ajustes": "Necessites la clau d'FMP a Ajustos",
     "NETO": "NET",
@@ -493,6 +496,7 @@ const TEXTOS = {
     " señales value detectadas: ": " value signals detected: ",
     " sin línea encima: suele ser que la empresa todavía no cotizaba.": " with no line above: usually the company was not listed yet.",
     " trimestres anteriores salen": " earlier quarters appear",
+    " y ": " and ",
     "— el PER bajo engaña. Sobre el beneficio medio, el PER real sería ≈": "— the low P/E is deceptive. On average earnings, the real P/E would be ≈",
     "— los múltiplos altos engañan, y aquí es donde el value investor mira dos veces.": "— high multiples are deceptive, and this is where the value investor looks twice.",
     "— merecen ficha completa en Análisis.": "— they deserve a full card in Analysis.",
@@ -745,12 +749,14 @@ const TEXTOS = {
     "Margen neto": "Net margin",
     "MARGEN NETO": "NET MARGIN",
     "Margen operativo": "Operating margin",
+    "máximo": "maximum",
     "Mejor esperar o descartar por ahora": "Better to wait or set aside for now",
     "mejor:": "best:",
     "METODOLOGÍA Y FUENTES": "METHODOLOGY AND SOURCES",
     "MI CUENTA DE IBKR": "MY IBKR ACCOUNT",
     "Mide qué grandes valores llevan meses batiendo al índice de forma sostenida — el terreno de caza de la tendencia sólida.": "Measures which large caps have been beating the index steadily for months — the hunting ground of the solid trend.",
     "Midiendo…": "Measuring…",
+    "mínimo": "minimum",
     "Mirad esta: el margen lleva seis trimestres subiendo y el precio no se ha enterado.": "Look at this one: the margin has been rising for six quarters and the price has not noticed.",
     "Necesitas la clave de FMP en Ajustes": "You need the FMP key in Settings",
     "NETO": "NET",
@@ -914,57 +920,6 @@ const TEXTOS = {
     "ZONA SEGURA": "SAFE ZONE",
   },
 };;
-
-const IDIOMAS = [["ca", "Català"], ["es", "Castellano"], ["en", "English"]];
-const LOCALES = { ca: "ca-ES", es: "es-ES", en: "en-GB" };
-
-function idiomaGuardado() {
-  try {
-    const v = localStorage.getItem("delfos-idioma");
-    if (v && LOCALES[v]) return v;
-  } catch (e) { /* un navegador sin almacén no se queda sin aplicación */ }
-  return "ca";
-}
-
-const IDIOMA = idiomaGuardado();
-const LOCALE = LOCALES[IDIOMA];
-
-/* Cómo se llama el idioma para pedírselo al modelo. */
-const EN_QUE_IDIOMA = { ca: "catalán", es: "castellano", en: "inglés" }[IDIOMA];
-
-function T(es) {
-  const d = TEXTOS[IDIOMA];
-  if (!d) return es;
-  const v = d[es];
-  return typeof v === "string" && v ? v : es;
-}
-
-/*
- * Cambiar de idioma recarga la página.
- *
- * El idioma se lee una vez al arrancar y no vive en el estado de React:
- * pasarlo por las trescientas pantallas para algo que se toca una vez al año
- * sería arrastrar un hilo por toda la casa. Recargar lo vuelve a leer todo del
- * servidor, que es lo que la aplicación hace al abrirse de todos modos.
- */
-function cambiarIdioma(cual) {
-  try { localStorage.setItem("delfos-idioma", cual); } catch (e) { /* nada */ }
-  location.reload();
-}
-
-
-// ============================================================
-// DELFOS 2000 — versión autónoma (fuera de Claude)
-//  · Datos fundamentales: FinancialModelingPrep (clave gratuita)
-//  · Briefing con noticias: API de Anthropic (clave opcional, de pago)
-//  · Los datos se guardan en el servidor, por cuenta; el navegador tiene copia
-// ============================================================
-
-const C = {
-  papel: "#F2F4EF", tinta: "#14231C", tintaSuave: "#3D5247", linea: "#C9D1C4",
-  verde: "#1E6B4E", verdeClaro: "#E3EEE7", rojo: "#B3372E", rojoClaro: "#F5E4E2",
-  laton: "#8A6D1F", latonClaro: "#F0E8D2", blanco: "#FBFCFA",
-};
 const fontData = "'SF Mono','Cascadia Code','JetBrains Mono',Consolas,monospace";
 const fontDisplay = "'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif";
 const fontBody = "-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif";
@@ -7074,9 +7029,9 @@ function LineaDelResultado({ linea, moneda }) {
 				})}
 			</div>
 			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap", fontSize: 11, color: C.tintaSuave, marginTop: 2 }}>
-				{rotuloExtremo("máximo", techo)}
+				{rotuloExtremo(T("máximo"), techo)}
 				<span>{T("la línea roja es lo que pagaste · con las acciones que tienes hoy")}{moneda ? " · en " + moneda : ""}</span>
-				{rotuloExtremo("mínimo", suelo)}
+				{rotuloExtremo(T("mínimo"), suelo)}
 			</div>
 		</div>
 	);
@@ -7209,7 +7164,7 @@ function MovimientosDelBroker({ ventas, dividendos, hayBroker }) {
 							<tr style={{ fontFamily: fontData, fontWeight: 700 }}>
 								<td colSpan={4} style={{ ...celda, textAlign: "left", borderTop: `2px solid ${C.tinta}` }}>{T("REALIZADO")}</td>
 								<td style={{ ...celda, borderTop: `2px solid ${C.tinta}`, color: totalV.total == null ? C.tintaSuave : totalV.total >= 0 ? C.verde : C.rojo }}>
-									{totalV.total == null ? "en " + totalV.monedas.join(" y ") : cifra(totalV.total, totalV.moneda)}
+									{totalV.total == null ? "en " + totalV.monedas.join(T(" y ")) : cifra(totalV.total, totalV.moneda)}
 								</td>
 							</tr>
 						</tfoot>
@@ -7250,7 +7205,7 @@ function MovimientosDelBroker({ ventas, dividendos, hayBroker }) {
 							<tr style={{ fontFamily: fontData, fontWeight: 700 }}>
 								<td colSpan={4} style={{ ...celda, textAlign: "left", borderTop: `2px solid ${C.tinta}` }}>{T("COBRADO")}</td>
 								<td style={{ ...celda, borderTop: `2px solid ${C.tinta}`, color: C.verde }}>
-									{totalD.total == null ? "en " + totalD.monedas.join(" y ") : cifra(totalD.total, totalD.moneda)}
+									{totalD.total == null ? "en " + totalD.monedas.join(T(" y ")) : cifra(totalD.total, totalD.moneda)}
 								</td>
 							</tr>
 						</tfoot>
@@ -7278,7 +7233,7 @@ function MovimientosDelBroker({ ventas, dividendos, hayBroker }) {
 						<p style={{ fontSize: 12, color: C.tintaSuave, margin: 0 }}>
 						{T("Delfos todavía no tiene ninguna")}{periodoDe(ventas || dividendos) ? T("; la última importación cubre ") + periodoDe(ventas || dividendos) : ""}.
 							{" "}{T("Si has vendido o cobrado algo en ese periodo, lo que falta está en la consulta Flex de IBKR:")} {faltan.length === 1 ? T("la sección ") : T("las secciones ")}
-							{faltan.map(function (n, i) { return <React.Fragment key={n}>{i > 0 ? " y " : ""}<strong>{n}</strong></React.Fragment>; })}
+							{faltan.map(function (n, i) { return <React.Fragment key={n}>{i > 0 ? T(" y ") : ""}<strong>{n}</strong></React.Fragment>; })}
 						{T(", y un periodo más largo que el último día hábil.")}
 							{" "}{T("Con")} <strong>{T("Account Information")}</strong> {T("marcada, además, Delfos sabrá cómo se llama la moneda de tu cuenta en vez de decir «la moneda base».")}
 						</p>
@@ -7955,7 +7910,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                           {dinero.cambio != null && dinero.cambio !== 1 && (
                             <span>
                               {" "}{T("En")} {dinero.base || T("la moneda base de tu cuenta")} {T("son ≈")} {fmt.num(totalInvertido * dinero.cambio)} {T("invertidos")}
-                              {pnl !== null ? " y " + (pnl >= 0 ? "+" : "") + fmt.num(pnl * dinero.cambio) + T(" de resultado") : ""},
+                              {pnl !== null ? T(" y ") + (pnl >= 0 ? "+" : "") + fmt.num(pnl * dinero.cambio) + T(" de resultado") : ""},
                               {" "}{T("al cambio de hoy (1")} {dinero.moneda} = {fmt.num(dinero.cambio, 4)}).
                             </span>
                           )}

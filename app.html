@@ -919,7 +919,58 @@ const TEXTOS = {
     "ZONA GRIS": "GREY ZONE",
     "ZONA SEGURA": "SAFE ZONE",
   },
-};;
+};
+
+const IDIOMAS = [["ca", "Català"], ["es", "Castellano"], ["en", "English"]];
+const LOCALES = { ca: "ca-ES", es: "es-ES", en: "en-GB" };
+
+function idiomaGuardado() {
+  try {
+    const v = localStorage.getItem("delfos-idioma");
+    if (v && LOCALES[v]) return v;
+  } catch (e) { /* un navegador sin almacén no se queda sin aplicación */ }
+  return "ca";
+}
+
+const IDIOMA = idiomaGuardado();
+const LOCALE = LOCALES[IDIOMA];
+
+/* Cómo se llama el idioma para pedírselo al modelo. */
+const EN_QUE_IDIOMA = { ca: "catalán", es: "castellano", en: "inglés" }[IDIOMA];
+
+function T(es) {
+  const d = TEXTOS[IDIOMA];
+  if (!d) return es;
+  const v = d[es];
+  return typeof v === "string" && v ? v : es;
+}
+
+/*
+ * Cambiar de idioma recarga la página.
+ *
+ * El idioma se lee una vez al arrancar y no vive en el estado de React:
+ * pasarlo por las trescientas pantallas para algo que se toca una vez al año
+ * sería arrastrar un hilo por toda la casa. Recargar lo vuelve a leer todo del
+ * servidor, que es lo que la aplicación hace al abrirse de todos modos.
+ */
+function cambiarIdioma(cual) {
+  try { localStorage.setItem("delfos-idioma", cual); } catch (e) { /* nada */ }
+  location.reload();
+}
+
+
+// ============================================================
+// DELFOS 2000 — versión autónoma (fuera de Claude)
+//  · Datos fundamentales: FinancialModelingPrep (clave gratuita)
+//  · Briefing con noticias: API de Anthropic (clave opcional, de pago)
+//  · Los datos se guardan en el servidor, por cuenta; el navegador tiene copia
+// ============================================================
+
+const C = {
+  papel: "#F2F4EF", tinta: "#14231C", tintaSuave: "#3D5247", linea: "#C9D1C4",
+  verde: "#1E6B4E", verdeClaro: "#E3EEE7", rojo: "#B3372E", rojoClaro: "#F5E4E2",
+  laton: "#8A6D1F", latonClaro: "#F0E8D2", blanco: "#FBFCFA",
+};
 const fontData = "'SF Mono','Cascadia Code','JetBrains Mono',Consolas,monospace";
 const fontDisplay = "'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif";
 const fontBody = "-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif";

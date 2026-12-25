@@ -91,6 +91,33 @@ console.log('\nLos números no cambian de idioma');
 		(codigo.match(/toLocale(Date|Time)String\("es-ES"/g) || []).length === 0);
 }
 
+/*
+ * Que el motor siga ahí.
+ *
+ * Esto nace de una página en blanco en producción: una inyección del
+ * diccionario se llevó por delante cincuenta líneas —LOCALE, T(), los colores—
+ * y el fichero seguía compilando, porque faltar una constante no es un error
+ * de sintaxis. El navegador decía "LOCALE is not defined" y no pintaba nada.
+ * Un fallo de los que no se ven hasta que lo ve el usuario.
+ */
+console.log('\nEl motor de idiomas está entero');
+{
+	const PIEZAS = [
+		['la lista de idiomas', 'const IDIOMAS = ['],
+		['los locales', 'const LOCALES = {'],
+		['el idioma elegido', 'const IDIOMA = idiomaGuardado()'],
+		['el locale', 'const LOCALE = LOCALES[IDIOMA]'],
+		['el nombre del idioma para el modelo', 'const EN_QUE_IDIOMA'],
+		['la función T()', 'function T(es)'],
+		['el cambio de idioma', 'function cambiarIdioma('],
+		['los colores', 'const C = {'],
+	];
+	for (const p of PIEZAS) comprobar(p[0] + ' sigue declarado', codigo.includes(p[1]), p[1]);
+	comprobar('T() se declara antes de usarse',
+		codigo.indexOf('function T(es)') < codigo.indexOf('T("'),
+		'alguien usa T() más arriba de donde se define');
+}
+
 console.log('\nCuánto está traducido');
 {
 	const total = enUso.size;

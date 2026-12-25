@@ -2203,6 +2203,16 @@ function Tendencia({ actual, onCalcular, calculando }) {
    */
   const [vista, setVista] = useState("precio");
   const puedeCruce = Boolean(tnd) && (tnd.fechas || []).filter(Boolean).length >= 2;
+  /*
+   * Cuántos entran en la vista de siempre: los de siempre.
+   *
+   * Las series ahora llegan a veinte para que el otro dibujo tenga 3 y 5
+   * años. Enseñarlos todos aquí no es «como estaba antes»: son barras del
+   * mismo ancho repartidas a partes iguales, y con quince los rótulos se
+   * montan unos encima de otros.
+   */
+  const sueltas = Boolean(tnd) && tnd.modo === "anual" ? 3 : 8;
+  const ultimas = function (serie) { return (serie || []).slice(-sueltas); };
   return (
     <div style={{ marginTop: 12, background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "14px 16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
@@ -2258,8 +2268,8 @@ function Tendencia({ actual, onCalcular, calculando }) {
             <CruceDeTrimestres tnd={tnd} />
           ) : (
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
-              <Barras titulo={"Ventas por " + (tnd.modo === "anual" ? "ejercicio (moneda de la empresa)" : "trimestre")} serie={tnd.ventasSerie} etiquetas={tnd.trimestres} formato="cap" />
-              <Barras titulo={"EPS por " + (tnd.modo === "anual" ? "ejercicio" : "trimestre")} serie={tnd.epsSerie} etiquetas={tnd.trimestres} formato="num" />
+              <Barras titulo={"Ventas por " + (tnd.modo === "anual" ? "ejercicio (moneda de la empresa)" : "trimestre")} serie={ultimas(tnd.ventasSerie)} etiquetas={ultimas(tnd.trimestres)} formato="cap" />
+              <Barras titulo={"EPS por " + (tnd.modo === "anual" ? "ejercicio" : "trimestre")} serie={ultimas(tnd.epsSerie)} etiquetas={ultimas(tnd.trimestres)} formato="num" />
             </div>
           )}
         </div>

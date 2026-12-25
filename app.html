@@ -21,6 +21,65 @@
 <script type="text/babel" data-presets="env,react">
 const { useState, useEffect, useCallback } = React;
 
+/*
+ * Los idiomas.
+ *
+ * La clave de cada texto es el castellano original. Suena raro y es a
+ * propósito: así el código se sigue leyendo —dice lo que va a salir en la
+ * pantalla y no un nombre inventado como `cartera.tabla.cabecera.3`— y un
+ * texto que falte por traducir sale en castellano, en vez de salir como un
+ * código en medio de una frase.
+ *
+ * Los números no cambian de idioma: 2.697,84 en los tres. Las cifras de una
+ * cartera se miran saltando de pantalla en pantalla, y que el punto y la coma
+ * cambien de sitio según el idioma es un sitio donde equivocarse de mil veces.
+ * Las fechas sí, que ahí no hay nada que confundir.
+ */
+const TEXTOS = { ca: {}, en: {} };
+
+const IDIOMAS = [["ca", "Català"], ["es", "Castellano"], ["en", "English"]];
+const LOCALES = { ca: "ca-ES", es: "es-ES", en: "en-GB" };
+
+function idiomaGuardado() {
+  try {
+    const v = localStorage.getItem("delfos-idioma");
+    if (v && LOCALES[v]) return v;
+  } catch (e) { /* un navegador sin almacén no se queda sin aplicación */ }
+  /*
+   * De momento, castellano: los diccionarios están vacíos y arrancar en catalán
+   * sería enseñar la pantalla en castellano diciendo que está en catalán. Pasa a
+   * "ca" en cuanto haya qué enseñar.
+   */
+  return "es";
+}
+
+const IDIOMA = idiomaGuardado();
+const LOCALE = LOCALES[IDIOMA];
+
+/* Cómo se llama el idioma para pedírselo al modelo. */
+const EN_QUE_IDIOMA = { ca: "catalán", es: "castellano", en: "inglés" }[IDIOMA];
+
+function T(es) {
+  const d = TEXTOS[IDIOMA];
+  if (!d) return es;
+  const v = d[es];
+  return typeof v === "string" && v ? v : es;
+}
+
+/*
+ * Cambiar de idioma recarga la página.
+ *
+ * El idioma se lee una vez al arrancar y no vive en el estado de React:
+ * pasarlo por las trescientas pantallas para algo que se toca una vez al año
+ * sería arrastrar un hilo por toda la casa. Recargar lo vuelve a leer todo del
+ * servidor, que es lo que la aplicación hace al abrirse de todos modos.
+ */
+function cambiarIdioma(cual) {
+  try { localStorage.setItem("delfos-idioma", cual); } catch (e) { /* nada */ }
+  location.reload();
+}
+
+
 // ============================================================
 // DELFOS 2000 — versión autónoma (fuera de Claude)
 //  · Datos fundamentales: FinancialModelingPrep (clave gratuita)
@@ -395,7 +454,7 @@ const BITACORA = [];
 const oyentes = new Set();
 
 function apuntar(texto) {
-  const hora = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const hora = new Date().toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   BITACORA.push(hora + "  " + texto);
   // Lo viejo se tira: esto es para mirar lo de ahora, no un archivo.
   if (BITACORA.length > 40) BITACORA.shift();
@@ -658,7 +717,7 @@ async function analizarTicker(ticker, apiKey) {
   if (typeof tsCot === "number") {
     const fCot = new Date(tsCot * 1000);
     if (!isNaN(fCot.getTime()) && Date.now() - fCot.getTime() > 5 * 86400000) {
-      limitaciones.push("⚠ cotización con fecha antigua (" + fCot.toLocaleDateString("es-ES") + ") — verifica el precio en tu bróker antes de decidir");
+      limitaciones.push("⚠ cotización con fecha antigua (" + fCot.toLocaleDateString(LOCALE) + ") — verifica el precio en tu bróker antes de decidir");
     }
   }
   if (precio != null && yLow != null && yHigh != null && (precio < yLow * 0.98 || precio > yHigh * 1.02)) {
@@ -723,7 +782,7 @@ async function generarBriefing(anthropicKey, posiciones, watchlist, analisisPrev
     ...watchlist.map((w) => `${w} (en seguimiento)`),
   ];
   const sectores = [...new Set(Object.values(analisisPrevios).map((a) => a.sector).filter(Boolean))];
-  const hoy = new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const hoy = new Date().toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const prompt = `Eres el analista de cabecera de un inversor value particular en España. Hoy es ${hoy}.
 
 Su universo de inversión:
@@ -747,7 +806,9 @@ Cambios legislativos (UE, EE. UU., España) que afecten a los sectores del inver
 ## Idea del día
 Una empresa cotizada concreta que merezca análisis value esta semana, con el porqué en 2-3 frases. No es una recomendación de compra, es una candidata a estudiar.
 
-Sé concreto, cita cifras cuando las tengas, y evita el relleno. Tono sobrio, de nota interna.`;
+Sé concreto, cita cifras cuando las tengas, y evita el relleno. Tono sobrio, de nota interna.
+
+Escribe toda tu respuesta en ${EN_QUE_IDIOMA}, incluidos los títulos de las secciones.`;
 
   const resp = await buscarConTope(ANTHROPIC_BASE, {
     method: "POST",
@@ -1238,7 +1299,8 @@ function construirPromptCualitativo(a, cuant) {
     'Contexto cuantitativo ya calculado: nota numérica ' + (cuant ? cuant.nota : "n/d") + '/100; PER ' + fmt.num(a.per) + '; CAGR del EPS ' + fmt.pct(a.cagrEPS) + '; veredicto de múltiplos: ' + (a.filtro ? a.filtro.veredicto : "n/d") + '.\n\n' +
     'Busca en la web información reciente (últimos 3-6 meses) sobre: noticias de la empresa, su sector, el potencial del mercado y del producto, competencia, regulación y riesgos.\n\n' +
     'Responde SOLO con un objeto JSON válido, sin texto adicional y sin markdown, con esta estructura exacta:\n' +
-    '{"nota": 0-100, "foso": 0-10, "potencial": 0-10, "vientos": 0-10, "gestionRiesgos": 0-10, "resumen": "3-4 frases en español", "positivo": ["punto", "punto", "punto"], "negativo": ["punto", "punto", "punto"]}\n\n' +
+    '{"nota": 0-100, "foso": 0-10, "potencial": 0-10, "vientos": 0-10, "gestionRiesgos": 0-10, "resumen": "3-4 frases", "positivo": ["punto", "punto", "punto"], "negativo": ["punto", "punto", "punto"]}\n\n' +
+    'El texto de "resumen", "positivo" y "negativo", escrito en ' + EN_QUE_IDIOMA + '. Las claves del JSON, tal cual están aquí.\n\n' +
     'Criterios: foso = ventaja competitiva duradera; potencial = tamaño y crecimiento del mercado y del producto; vientos = noticias, tendencias y regulación recientes, a favor o en contra; gestionRiesgos = calidad de la gestión y riesgos específicos. La nota global pondera todo con espíritu conservador: penaliza la incertidumbre, el bombo y los riesgos regulatorios.';
 }
 
@@ -1291,7 +1353,7 @@ function Contrastes({ a }) {
     <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 12 }}>
       {f && (
         <div style={{ flex: "2 1 380px", background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "14px 16px" }}>
-          <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>F-SCORE DE PIOTROSKI · SOLIDEZ CONTABLE</div>
+          <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>{T("F-SCORE DE PIOTROSKI · SOLIDEZ CONTABLE")}</div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginTop: 4 }}>
             <span style={{ fontFamily: fontDisplay, fontSize: 34, fontWeight: 700, color: colF, lineHeight: 1.2 }}>
               {f.puntos}<span style={{ fontSize: 15, color: C.tintaSuave }}> / {f.sobre}</span>
@@ -1310,13 +1372,13 @@ function Contrastes({ a }) {
             })}
           </div>
           <p style={{ fontSize: 11.5, color: C.tintaSuave, margin: "10px 0 0", lineHeight: 1.5 }}>
-            Nueve comprobaciones sobre si las cuentas mejoran respecto al año anterior. Piotroski demostró que, entre empresas baratas, separa las que se están recuperando de las trampas de valor.
+           {T("Nueve comprobaciones sobre si las cuentas mejoran respecto al año anterior. Piotroski demostró que, entre empresas baratas, separa las que se están recuperando de las trampas de valor.")}
           </p>
         </div>
       )}
       {z && (
         <div style={{ flex: "1 1 240px", background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "14px 16px" }}>
-          <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>Z-SCORE DE ALTMAN · RIESGO DE QUIEBRA</div>
+          <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>{T("Z-SCORE DE ALTMAN · RIESGO DE QUIEBRA")}</div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginTop: 4 }}>
             <span style={{ fontFamily: fontDisplay, fontSize: 34, fontWeight: 700, color: colZ, lineHeight: 1.2 }}>{fmt.num(z.z)}</span>
             <span style={{ fontFamily: fontData, fontSize: 11, letterSpacing: 1, color: colZ }}>
@@ -1324,7 +1386,7 @@ function Contrastes({ a }) {
             </span>
           </div>
           <p style={{ fontSize: 11.5, color: C.tintaSuave, margin: "8px 0 0", lineHeight: 1.5 }}>
-            Estima la probabilidad de quiebra a dos años. Por encima de 2,6, zona segura; por debajo de 1,1, peligro. Es la versión Z'', válida fuera de la industria pesada.
+           {T("Estima la probabilidad de quiebra a dos años. Por encima de 2,6, zona segura; por debajo de 1,1, peligro. Es la versión Z'', válida fuera de la industria pesada.")}
           </p>
         </div>
       )}
@@ -1339,7 +1401,7 @@ function Indices({ actual, onCalcular, calculando, serie, pidiendoSerie, onPedir
   return (
     <div style={{ marginTop: 16, display: "flex", flexWrap: "wrap", gap: 12 }}>
       <div style={{ flex: "1 1 260px", background: C.blanco, border: "1.5px solid " + C.tinta, borderRadius: 6, padding: "14px 16px" }}>
-        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>ÍNDICE CUANTITATIVO · LOS NÚMEROS</div>
+        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>{T("ÍNDICE CUANTITATIVO · LOS NÚMEROS")}</div>
         {cuant ? (
           <div>
             <div style={{ fontFamily: fontDisplay, fontSize: 40, fontWeight: 700, color: colorNota(cuant.nota), lineHeight: 1.15 }}>
@@ -1384,33 +1446,31 @@ function Indices({ actual, onCalcular, calculando, serie, pidiendoSerie, onPedir
                   {/* Con qué se ha reconstruido. Una nota del pasado que no dice
                       de dónde sale invita a creérsela más de lo que vale. */}
                   <p style={{ fontSize: 10.5, color: C.tintaSuave, lineHeight: 1.5, margin: "8px 0 0" }}>
-                    Reconstruido con los ratios publicados de cada {serie[0].periodo === "quarter" ? "trimestre" : "ejercicio"}.
-                    El crecimiento del beneficio, la serie de acciones y el sector se toman de hoy:
-                    son anuales o estructurales y su historia costaría más consultas de las que vale.
+                   {T("Reconstruido con los ratios publicados de cada")} {serie[0].periodo === "quarter" ? "trimestre" : "ejercicio"}{T(". El crecimiento del beneficio, la serie de acciones y el sector se toman de hoy: son anuales o estructurales y su historia costaría más consultas de las que vale.")}
                   </p>
                 </div>
               )}
 
               {serie && serie.length <= 1 && (
                 <p style={{ fontSize: 11.5, color: C.tintaSuave, margin: "8px 0 0" }}>
-                  FMP solo ha devuelto un periodo con datos suficientes: con un punto no hay línea.
+                 {T("FMP solo ha devuelto un periodo con datos suficientes: con un punto no hay línea.")}
                 </p>
               )}
             </div>
 
             {cuant.avisoSector && (
               <div style={{ marginTop: 12, background: C.latonClaro, border: "1px solid " + C.laton + "55", borderRadius: 5, padding: "10px 12px", fontSize: 11.5, lineHeight: 1.55, color: C.tinta }}>
-                <strong style={{ fontFamily: fontData, fontSize: 10, letterSpacing: 1, color: C.laton, display: "block", marginBottom: 4 }}>VARA DE MEDIR ADAPTADA</strong>
+                <strong style={{ fontFamily: fontData, fontSize: 10, letterSpacing: 1, color: C.laton, display: "block", marginBottom: 4 }}>{T("VARA DE MEDIR ADAPTADA")}</strong>
                 {cuant.avisoSector}
               </div>
             )}
           </div>
         ) : (
-          <p style={{ fontSize: 12, color: C.tintaSuave }}>Sin datos suficientes para puntuar.</p>
+          <p style={{ fontSize: 12, color: C.tintaSuave }}>{T("Sin datos suficientes para puntuar.")}</p>
         )}
       </div>
       <div style={{ flex: "2 1 340px", background: C.blanco, border: "1.5px solid " + C.tinta, borderRadius: 6, padding: "14px 16px" }}>
-        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>ÍNDICE CUALITATIVO · NEGOCIO Y NOTICIAS</div>
+        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>{T("ÍNDICE CUALITATIVO · NEGOCIO Y NOTICIAS")}</div>
         {cual ? (
           <div>
             <div style={{ fontFamily: fontDisplay, fontSize: 40, fontWeight: 700, color: colorNota(cual.nota), lineHeight: 1.15 }}>
@@ -1431,8 +1491,8 @@ function Indices({ actual, onCalcular, calculando, serie, pidiendoSerie, onPedir
             ))}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
               <span style={{ fontSize: 10, color: C.tintaSuave }}>
-                Generado con IA y noticias recientes
-                {cual.fecha ? " · " + new Date(cual.fecha).toLocaleDateString("es-ES") + " " + new Date(cual.fecha).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : ""}
+               {T("Generado con IA y noticias recientes")}
+                {cual.fecha ? " · " + new Date(cual.fecha).toLocaleDateString(LOCALE) + " " + new Date(cual.fecha).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }) : ""}
                 {/* De dónde ha salido: preguntar cuesta, y quien lee tiene
                     derecho a saber que esto ya estaba hecho. */}
                 {cual.compartida ? " · ya estaba hecho" : ""}
@@ -1445,7 +1505,7 @@ function Indices({ actual, onCalcular, calculando, serie, pidiendoSerie, onPedir
         ) : (
           <div style={{ marginTop: 8 }}>
             <p style={{ fontSize: 12, color: C.tintaSuave, margin: "0 0 10px", lineHeight: 1.5 }}>
-              Investiga con IA el foso competitivo, el potencial del mercado/producto y las noticias recientes de la empresa y su sector, y lo convierte en nota.
+             {T("Investiga con IA el foso competitivo, el potencial del mercado/producto y las noticias recientes de la empresa y su sector, y lo convierte en nota.")}
             </p>
             <Boton pequeno onClick={function () { onCalcular(false); }} deshabilitado={calculando}>{calculando ? "Investigando…" : "Calcular con noticias"}</Boton>
           </div>
@@ -1453,7 +1513,7 @@ function Indices({ actual, onCalcular, calculando, serie, pidiendoSerie, onPedir
       </div>
       {global != null && (
         <div style={{ width: "100%", boxSizing: "border-box", background: C.tinta, color: C.papel, borderRadius: 6, padding: "10px 16px", display: "flex", alignItems: "baseline", gap: 14, flexWrap: "wrap" }}>
-          <span style={{ fontFamily: fontData, fontSize: 11, letterSpacing: 1 }}>NOTA GLOBAL · 50 % NÚMEROS + 50 % NEGOCIO</span>
+          <span style={{ fontFamily: fontData, fontSize: 11, letterSpacing: 1 }}>{T("NOTA GLOBAL · 50 % NÚMEROS + 50 % NEGOCIO")}</span>
           <span style={{ fontFamily: fontDisplay, fontSize: 26, fontWeight: 700 }}>{global} / 100</span>
           <span style={{ fontSize: 12, opacity: 0.85 }}>{global >= 70 ? "Candidata seria: merece estudio en profundidad" : global >= 45 ? "Interesante con reservas: vigilar precio y riesgos" : "Mejor esperar o descartar por ahora"}</span>
         </div>
@@ -1592,7 +1652,7 @@ function construirInformeHTML(a) {
 
   let cualHtml = "";
   if (cual) {
-    cualHtml = "<h2>Análisis cualitativo (IA + noticias" + (cual.fecha ? ", " + new Date(cual.fecha).toLocaleDateString("es-ES") : "") + ")</h2>" +
+    cualHtml = "<h2>Análisis cualitativo (IA + noticias" + (cual.fecha ? ", " + new Date(cual.fecha).toLocaleDateString(LOCALE) : "") + ")</h2>" +
       "<div class=sub>Foso competitivo " + (cual.foso || 0) + "/10 &middot; Potencial mercado/producto " + (cual.potencial || 0) + "/10 &middot; Noticias y tendencias " + (cual.vientos || 0) + "/10 &middot; Gestión y riesgos " + (cual.gestionRiesgos || 0) + "/10</div>" +
       "<p>" + escaparHTML(cual.resumen) + "</p>" +
       (cual.positivo || []).map(function (x) { return "<div class=pro>+ " + escaparHTML(x) + "</div>"; }).join("") +
@@ -1652,7 +1712,7 @@ function construirInformeHTML(a) {
     "@page{margin:13mm}" +
     "</st" + "yle></head><body>" +
     "<div class=cab><div>" +
-    "<div class=mono style=font-size:10px;letter-spacing:1px;color:#3D5247>DELFOS 2000 &middot; INFORME DE ANÁLISIS &middot; " + new Date().toLocaleDateString("es-ES") + "</div>" +
+    "<div class=mono style=font-size:10px;letter-spacing:1px;color:#3D5247>DELFOS 2000 &middot; INFORME DE ANÁLISIS &middot; " + new Date().toLocaleDateString(LOCALE) + "</div>" +
     "<h1>" + escaparHTML(a.nombre) + " <span class=mono style=font-size:14px>(" + escaparHTML(a.ticker) + ")</span></h1>" +
     "<div class=sub>" + escaparHTML(a.sector || "") + " &middot; " + escaparHTML(a.industria || "") + " &middot; " + escaparHTML(a.pais || "") + "</div>" +
     "<div class=mono style=font-size:16px;font-weight:bold;margin-top:6px>" + fmt.moneda(a.precio, a.moneda) + " <span style=font-size:10px;font-weight:normal;color:#3D5247>&middot; Cap. " + fmt.cap(a.cap) + " &middot; Rango 52s " + escaparHTML(a.rango52) + "</span></div>" +
@@ -1671,7 +1731,7 @@ function construirInformeHTML(a) {
  * cartera virtual va arriba y grande, y la señal de cada una al lado del nombre.
  */
 function construirInformeSeguimiento(filas, cartera) {
-  const dia = new Date().toLocaleDateString("es-ES");
+  const dia = new Date().toLocaleDateString(LOCALE);
   const pct = function (v) { return v == null ? "&mdash;" : (v >= 0 ? "+" : "") + fmt.pct(v); };
   const color = function (v) { return v == null ? "#3D5247" : v >= 0 ? "#1E6B4E" : "#B3372E"; };
 
@@ -1682,7 +1742,7 @@ function construirInformeSeguimiento(filas, cartera) {
         (f.a && f.a.nombre ? " <span style=color:#3D5247>" + escaparHTML(f.a.nombre) + "</span>" : "") +
         (f.senal ? "<div style=font-size:9px;color:" + f.senal.color + ">" + escaparHTML(f.senal.texto) + "</div>" : "") +
       "</td>" +
-      "<td class=v>" + (f.entrada ? new Date(f.entrada.fecha).toLocaleDateString("es-ES") : "&mdash;") + "</td>" +
+      "<td class=v>" + (f.entrada ? new Date(f.entrada.fecha).toLocaleDateString(LOCALE) : "&mdash;") + "</td>" +
       "<td class=v>" + (f.entrada && f.entrada.precio != null ? fmt.num(f.entrada.precio) : "&mdash;") + "</td>" +
       "<td class=v>" + (f.ult && f.ult.precio != null ? fmt.num(f.ult.precio) : "&mdash;") + "</td>" +
       "<td class=v style=\"font-weight:bold;color:" + color(f.desdeEntrada) + "\">" + pct(f.desdeEntrada) +
@@ -2091,8 +2151,8 @@ function CruceDeTrimestres({ tnd }) {
   const diaCorto = function (ms) {
     const f = new Date(ms);
     return cortoPlazo
-      ? f.toLocaleDateString("es-ES", { day: "numeric", month: "short" })
-      : f.toLocaleDateString("es-ES", { month: "short", year: "2-digit" });
+      ? f.toLocaleDateString(LOCALE, { day: "numeric", month: "short" })
+      : f.toLocaleDateString(LOCALE, { month: "short", year: "2-digit" });
   };
   const marcas = [];
   for (let k = 0; k < 5; k++) marcas.push(t0 + ((t1 - t0) * k) / 4);
@@ -2125,7 +2185,7 @@ function CruceDeTrimestres({ tnd }) {
 
   return (
     <div style={{ marginTop: 14 }}>
-      <div style={{ fontFamily: fontData, fontSize: 10, letterSpacing: 1, color: C.tintaSuave, marginBottom: 6 }}>LO QUE PUBLICÓ, SOBRE LO QUE HIZO EL PRECIO</div>
+      <div style={{ fontFamily: fontData, fontSize: 10, letterSpacing: 1, color: C.tintaSuave, marginBottom: 6 }}>{T("LO QUE PUBLICÓ, SOBRE LO QUE HIZO EL PRECIO")}</div>
 
       <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 8 }}>
         {VENTANAS.map(function (v) {
@@ -2189,9 +2249,9 @@ function CruceDeTrimestres({ tnd }) {
       </div>
 
       <p style={{ fontSize: 11, color: C.tintaSuave, margin: "8px 0 0", lineHeight: 1.5 }}>
-        Cada barra cae el día que se publicó ese {tnd.modo === "anual" ? "ejercicio" : "trimestre"}, no el día que cerró: entre los dos hay hasta dos meses, y el precio solo puede reaccionar al segundo.
+       {T("Cada barra cae el día que se publicó ese")} {tnd.modo === "anual" ? "ejercicio" : "trimestre"}{T(", no el día que cerró: entre los dos hay hasta dos meses, y el precio solo puede reaccionar al segundo.")}
         {!cabenCifras && " Con tantos a la vez las cifras no caben: pasa por encima de una barra para verla."}
-        {trimestresHuerfanos > 0 && " La fuente no tiene precio antes del " + new Date(precioEmpieza).toLocaleDateString("es-ES") + ", así que " + (trimestresHuerfanos === 1 ? "el trimestre anterior sale" : "los " + trimestresHuerfanos + " trimestres anteriores salen") + " sin línea encima: suele ser que la empresa todavía no cotizaba."}
+        {trimestresHuerfanos > 0 && " La fuente no tiene precio antes del " + new Date(precioEmpieza).toLocaleDateString(LOCALE) + ", así que " + (trimestresHuerfanos === 1 ? "el trimestre anterior sale" : "los " + trimestresHuerfanos + " trimestres anteriores salen") + " sin línea encima: suele ser que la empresa todavía no cotizaba."}
         {sinPublicar > 0 && " De " + sinPublicar + (sinPublicar === 1 ? " no viene la fecha de publicación, así que esa va en el cierre del periodo y está a la izquierda de donde el mercado se enteró." : " no viene la fecha de publicación, así que esas van en el cierre del periodo y están a la izquierda de donde el mercado se enteró.")}
       </p>
     </div>
@@ -2222,7 +2282,7 @@ function Tendencia({ actual, onCalcular, calculando }) {
   return (
     <div style={{ marginTop: 12, background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "14px 16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>TENDENCIA · ÚLTIMOS 12 MESES VS 12 ANTERIORES</div>
+        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>{T("TENDENCIA · ÚLTIMOS 12 MESES VS 12 ANTERIORES")}</div>
         <Boton pequeno secundario onClick={onCalcular} deshabilitado={calculando}>
           {calculando ? "Calculando…" : tnd ? "Recalcular" : "Calcular tendencia"}
         </Boton>
@@ -2230,21 +2290,21 @@ function Tendencia({ actual, onCalcular, calculando }) {
       {tnd ? (
         <div>
           {tnd.modo === "anual" && (
-            <div style={{ fontSize: 12, color: C.laton, marginTop: 6 }}>Tu plan de FMP no incluye datos trimestrales: la comparación es entre los dos últimos ejercicios anuales y las barras muestran años.</div>
+            <div style={{ fontSize: 12, color: C.laton, marginTop: 6 }}>{T("Tu plan de FMP no incluye datos trimestrales: la comparación es entre los dos últimos ejercicios anuales y las barras muestran años.")}</div>
           )}
           {!tnd.completo && (
-            <div style={{ fontSize: 12, color: C.laton, marginTop: 6 }}>Solo hay datos parciales del año anterior: faltan las comparaciones interanuales, pero los trimestres recientes sí se muestran.</div>
+            <div style={{ fontSize: 12, color: C.laton, marginTop: 6 }}>{T("Solo hay datos parciales del año anterior: faltan las comparaciones interanuales, pero los trimestres recientes sí se muestran.")}</div>
           )}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "0 32px", marginTop: 4 }}>
             <div>
-              <Dato etiqueta="Ventas TTM" valor={fmt.pct(tnd.crecVentas)} estado={sem(tnd.crecVentas, 0.05, 0, false)} tooltip="Crecimiento de las ventas de los últimos 4 trimestres frente a los 4 anteriores. Más del 5 % anual es sano; en negativo, el negocio se encoge." />
-              <Dato etiqueta="Beneficio neto TTM" valor={fmt.pct(tnd.crecNeto)} estado={sem(tnd.crecNeto, 0.05, 0, false)} tooltip="Crecimiento del beneficio neto interanual. Si crece menos que las ventas, los márgenes se están comprimiendo." />
-              <Dato etiqueta="EPS TTM" valor={fmt.pct(tnd.crecEPS)} estado={sem(tnd.crecEPS, 0.05, 0, false)} tooltip="Crecimiento del beneficio por acción interanual. Puede diferir del beneficio total por recompras o ampliaciones de capital." />
+              <Dato etiqueta={T("Ventas TTM")} valor={fmt.pct(tnd.crecVentas)} estado={sem(tnd.crecVentas, 0.05, 0, false)} tooltip="Crecimiento de las ventas de los últimos 4 trimestres frente a los 4 anteriores. Más del 5 % anual es sano; en negativo, el negocio se encoge." />
+              <Dato etiqueta={T("Beneficio neto TTM")} valor={fmt.pct(tnd.crecNeto)} estado={sem(tnd.crecNeto, 0.05, 0, false)} tooltip="Crecimiento del beneficio neto interanual. Si crece menos que las ventas, los márgenes se están comprimiendo." />
+              <Dato etiqueta={T("EPS TTM")} valor={fmt.pct(tnd.crecEPS)} estado={sem(tnd.crecEPS, 0.05, 0, false)} tooltip="Crecimiento del beneficio por acción interanual. Puede diferir del beneficio total por recompras o ampliaciones de capital." />
             </div>
             <div>
-              <Dato etiqueta="Margen bruto" valor={fmt.pct(tnd.margenBrutoAnt) + " → " + fmt.pct(tnd.margenBrutoAct)} estado={semDelta(tnd.margenBrutoAct, tnd.margenBrutoAnt)} tooltip="Evolución del margen bruto entre ambos periodos. Si cae, la empresa está perdiendo poder de fijación de precios o le suben los costes." />
-              <Dato etiqueta="Margen operativo" valor={fmt.pct(tnd.margenOpAnt) + " → " + fmt.pct(tnd.margenOpAct)} estado={semDelta(tnd.margenOpAct, tnd.margenOpAnt)} tooltip="Evolución del margen operativo. Margen al alza con ventas al alza es la combinación que busca el value investor." />
-              <Dato etiqueta="Margen neto" valor={fmt.pct(tnd.margenNetoAnt) + " → " + fmt.pct(tnd.margenNetoAct)} estado={semDelta(tnd.margenNetoAct, tnd.margenNetoAnt)} tooltip="Evolución del margen neto entre ambos periodos, con todo incluido: intereses, impuestos y extraordinarios." />
+              <Dato etiqueta={T("Margen bruto")} valor={fmt.pct(tnd.margenBrutoAnt) + " → " + fmt.pct(tnd.margenBrutoAct)} estado={semDelta(tnd.margenBrutoAct, tnd.margenBrutoAnt)} tooltip="Evolución del margen bruto entre ambos periodos. Si cae, la empresa está perdiendo poder de fijación de precios o le suben los costes." />
+              <Dato etiqueta={T("Margen operativo")} valor={fmt.pct(tnd.margenOpAnt) + " → " + fmt.pct(tnd.margenOpAct)} estado={semDelta(tnd.margenOpAct, tnd.margenOpAnt)} tooltip="Evolución del margen operativo. Margen al alza con ventas al alza es la combinación que busca el value investor." />
+              <Dato etiqueta={T("Margen neto")} valor={fmt.pct(tnd.margenNetoAnt) + " → " + fmt.pct(tnd.margenNetoAct)} estado={semDelta(tnd.margenNetoAct, tnd.margenNetoAnt)} tooltip="Evolución del margen neto entre ambos periodos, con todo incluido: intereses, impuestos y extraordinarios." />
             </div>
           </div>
           {/* Lo calculado antes de que se guardara la fecha no se puede poner en
@@ -2281,7 +2341,7 @@ function Tendencia({ actual, onCalcular, calculando }) {
         </div>
       ) : (
         <p style={{ fontSize: 12, color: C.tintaSuave, margin: "8px 0 0", lineHeight: 1.5 }}>
-          Compara los últimos 4 trimestres con los 4 anteriores — crecimiento de ventas, beneficio y EPS, evolución de márgenes — y muestra el detalle trimestre a trimestre para ver si la empresa acelera o se frena.
+         {T("Compara los últimos 4 trimestres con los 4 anteriores — crecimiento de ventas, beneficio y EPS, evolución de márgenes — y muestra el detalle trimestre a trimestre para ver si la empresa acelera o se frena.")}
         </p>
       )}
     </div>
@@ -2572,14 +2632,14 @@ function GraficoPrecio({ serie, moneda }) {
   const variacion = ultimo.p / primero.p - 1;
   const color = variacion >= 0 ? C.verde : C.rojo;
   const rangos = [["1A", 365], ["2A", 730], ["5A", 1825], ["Todo", 0]];
-  function fechaCorta(t) { return new Date(t).toLocaleDateString("es-ES", { month: "short", year: "2-digit" }); }
+  function fechaCorta(t) { return new Date(t).toLocaleDateString(LOCALE, { month: "short", year: "2-digit" }); }
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8, margin: "8px 0 4px" }}>
         <div style={{ fontFamily: fontData, fontSize: 13 }}>
           <b>{fmt.moneda(ultimo.p, moneda)}</b>
           <span style={{ color: color, marginLeft: 8, fontWeight: 700 }}>{(variacion >= 0 ? "+" : "") + fmt.pct(variacion, 1)}</span>
-          <span style={{ color: C.tintaSuave, fontSize: 11, marginLeft: 6 }}>en el periodo</span>
+          <span style={{ color: C.tintaSuave, fontSize: 11, marginLeft: 6 }}>{T("en el periodo")}</span>
         </div>
         <div style={{ display: "flex", gap: 4 }}>
           {rangos.map(function (r) {
@@ -2623,14 +2683,14 @@ function PanelPrecios({ actual, apiKey, roicKey, setAviso }) {
   return (
     <div style={{ marginTop: 12, background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "14px 16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>COTIZACIÓN HISTÓRICA</div>
+        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>{T("COTIZACIÓN HISTÓRICA")}</div>
         {!serie && <Boton pequeno secundario onClick={cargar} deshabilitado={cargando}>{cargando ? "Cargando…" : "Cargar gráfico"}</Boton>}
       </div>
       {serie ? (
         <GraficoPrecio serie={serie} moneda={actual.moneda} />
       ) : (
         <p style={{ fontSize: 12, color: C.tintaSuave, margin: "8px 0 0", lineHeight: 1.5 }}>
-          Evolución del precio de la acción (cierres diarios) con rangos de 1 a 5 años. Cuesta una consulta a la fuente de datos.
+         {T("Evolución del precio de la acción (cierres diarios) con rangos de 1 a 5 años. Cuesta una consulta a la fuente de datos.")}
         </p>
       )}
     </div>
@@ -2730,7 +2790,7 @@ function nivelDesplome(dd) {
 }
 
 function promptRadar(filas) {
-  const hoy = new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const hoy = new Date().toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const tabla = filas.map(function (f) {
     return f.nombre + " (" + f.ticker + "): hoy " + (f.dia == null ? "n/d" : (f.dia * 100).toFixed(1) + " %") + ", desde máximos 52s " + (f.drawdown == null ? "n/d" : (f.drawdown * 100).toFixed(1) + " %");
   }).join("\n");
@@ -2740,7 +2800,8 @@ function promptRadar(filas) {
     "## Por qué caen\nPara los 3-4 sectores o mercados más castigados, la causa concreta (noticias, geopolítica, tipos, regulación) con datos de los últimos días.\n\n" +
     "## ¿Oportunidad o trampa?\nPara cada uno: ¿la causa parece temporal (pánico clásico, oportunidad value) o estructural (deterioro real del negocio, trampa de valor)? Sé escéptico y justifica.\n\n" +
     "## Lista de caza\nDel sector más prometedor, 2-3 empresas cotizadas de CALIDAD (balance sólido, posición de liderazgo) que merezcan un análisis a fondo, con una frase de porqué cada una. No son recomendaciones de compra: son candidatas a estudiar.\n\n" +
-    "Sobrio y concreto, sin relleno.";
+    "Sobrio y concreto, sin relleno.\n\n" +
+    "Escribe toda tu respuesta en " + EN_QUE_IDIOMA + ", incluidos los títulos de las secciones.";
 }
 
 async function generarAnalisisRadar(filas, anthropicKey) {
@@ -2773,7 +2834,7 @@ function Radar({ apiKey, roicKey, analisis, setAnalisis, abrirAnalisis, anthropi
 
   const alternarDetalle = async (f) => {
     const cfg = RADAR_UNIVERSO.find(function (u) { return u.nombre === f.nombre; });
-    if (!cfg || !cfg.consulta) { setAviso("El detalle por empresas no está disponible para mercados fuera de EE. UU. con tu plan"); return; }
+    if (!cfg || !cfg.consulta) { setAviso(T("El detalle por empresas no está disponible para mercados fuera de EE. UU. con tu plan")); return; }
     if (abierto === f.nombre) { setAbierto(null); return; }
     setAbierto(f.nombre);
     if (f.empresas && f.empresas.length) return;
@@ -2805,7 +2866,7 @@ function Radar({ apiKey, roicKey, analisis, setAnalisis, abrirAnalisis, anthropi
 
 
   const escanear = async () => {
-    if (!apiKey) { setAviso("Guarda tu clave de FMP en Ajustes"); irAAjustes(); return; }
+    if (!apiKey) { setAviso(T("Guarda tu clave de FMP en Ajustes")); irAAjustes(); return; }
     setEscaneando(true);
     try {
       const filas = await escanearMercado(apiKey);
@@ -2829,9 +2890,9 @@ function Radar({ apiKey, roicKey, analisis, setAnalisis, abrirAnalisis, anthropi
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 6 }}>
         <div>
-          <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: 0 }}>Radar de desplomes</h2>
+          <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: 0 }}>{T("Radar de desplomes")}</h2>
           <p style={{ fontSize: 13, color: C.tintaSuave, margin: "4px 0 0" }}>
-            Caída de cada sector y mercado desde sus máximos de 52 semanas. Si el ETF no entra en tu plan de FMP, se aproxima con dos valores representativos (marcados con ≈). Cada escaneo cuesta ~40-60 consultas. Clic en una fila para desplegar las empresas más castigadas del sector.
+           {T("Caída de cada sector y mercado desde sus máximos de 52 semanas. Si el ETF no entra en tu plan de FMP, se aproxima con dos valores representativos (marcados con ≈). Cada escaneo cuesta ~40-60 consultas. Clic en una fila para desplegar las empresas más castigadas del sector.")}
           </p>
         </div>
         <Boton onClick={escanear} deshabilitado={escaneando}>{escaneando ? "Escaneando…" : radar ? "Reescanear" : "Escanear mercado"}</Boton>
@@ -2840,17 +2901,17 @@ function Radar({ apiKey, roicKey, analisis, setAnalisis, abrirAnalisis, anthropi
       {radar && radar.filas ? (
         <div>
           <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, margin: "10px 0 6px" }}>
-            ESCANEO · {new Date(radar.fecha).toLocaleString("es-ES")}
+           {T("ESCANEO ·")} {new Date(radar.fecha).toLocaleString(LOCALE)}
           </div>
           <div style={{ background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, overflow: "hidden" }}>
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
                   <tr style={{ borderBottom: "2px solid " + C.tinta, fontFamily: fontData, fontSize: 11, color: C.tintaSuave }}>
-                    <th style={{ textAlign: "left", padding: "10px 12px", letterSpacing: 1 }}>SECTOR / MERCADO</th>
-                    <th style={{ textAlign: "right", padding: "10px 12px", letterSpacing: 1 }}>HOY</th>
-                    <th style={{ textAlign: "right", padding: "10px 12px", letterSpacing: 1 }}>DESDE MÁX. 52S</th>
-                    <th style={{ textAlign: "right", padding: "10px 12px", letterSpacing: 1 }}>ESTADO</th>
+                    <th style={{ textAlign: "left", padding: "10px 12px", letterSpacing: 1 }}>{T("SECTOR / MERCADO")}</th>
+                    <th style={{ textAlign: "right", padding: "10px 12px", letterSpacing: 1 }}>{T("HOY")}</th>
+                    <th style={{ textAlign: "right", padding: "10px 12px", letterSpacing: 1 }}>{T("DESDE MÁX. 52S")}</th>
+                    <th style={{ textAlign: "right", padding: "10px 12px", letterSpacing: 1 }}>{T("ESTADO")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2875,14 +2936,14 @@ function Radar({ apiKey, roicKey, analisis, setAnalisis, abrirAnalisis, anthropi
           </div>
 
           <div style={{ marginTop: 14, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-            <span style={{ fontSize: 12, color: C.tintaSuave }}>El porqué de las caídas, si son oportunidad o trampa, y qué empresas mirar dentro de los sectores castigados:</span>
+            <span style={{ fontSize: 12, color: C.tintaSuave }}>{T("El porqué de las caídas, si son oportunidad o trampa, y qué empresas mirar dentro de los sectores castigados:")}</span>
             <Boton secundario onClick={analizarIA} deshabilitado={analizando}>{analizando ? "Investigando…" : "Explicar con noticias"}</Boton>
           </div>
 
           {radar.analisis && (
             <div style={{ background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "18px 22px", marginTop: 10 }}>
               <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, marginBottom: 6 }}>
-                ANÁLISIS · {radar.analisisFecha ? new Date(radar.analisisFecha).toLocaleString("es-ES") : ""}
+               {T("ANÁLISIS ·")} {radar.analisisFecha ? new Date(radar.analisisFecha).toLocaleString(LOCALE) : ""}
               </div>
               <Markdown texto={radar.analisis} />
             </div>
@@ -2890,8 +2951,8 @@ function Radar({ apiKey, roicKey, analisis, setAnalisis, abrirAnalisis, anthropi
         </div>
       ) : (
         <div style={{ background: C.blanco, border: "1px dashed " + C.linea, borderRadius: 6, padding: 40, textAlign: "center", marginTop: 10 }}>
-          <p style={{ fontFamily: fontDisplay, fontSize: 17, margin: "0 0 8px" }}>«Sé codicioso cuando los demás tienen miedo»</p>
-          <p style={{ fontSize: 13, color: C.tintaSuave, margin: 0 }}>Escanea el mercado para ver qué sectores están en corrección o en pánico — de ahí sale la lista de la compra del value investor.</p>
+          <p style={{ fontFamily: fontDisplay, fontSize: 17, margin: "0 0 8px" }}>{T("«Sé codicioso cuando los demás tienen miedo»")}</p>
+          <p style={{ fontSize: 13, color: C.tintaSuave, margin: 0 }}>{T("Escanea el mercado para ver qué sectores están en corrección o en pánico — de ahí sale la lista de la compra del value investor.")}</p>
         </div>
       )}
     </div>
@@ -2997,7 +3058,7 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
 
   const actualizar = async () => {
     if (!watchlist.length || actualizando) return;
-    if (!apiKey && !roicKey) { setAviso("Guarda al menos una clave de datos en Ajustes"); irAAjustes(); return; }
+    if (!apiKey && !roicKey) { setAviso(T("Guarda al menos una clave de datos en Ajustes")); irAAjustes(); return; }
     setActualizando(true);
     const res = await actualizarSeguimiento(watchlist, apiKey, roicKey, function (i, n, t) { setProgreso(t + " (" + i + "/" + n + ")"); });
     const nuevoHist = { ...(historial || {}) };
@@ -3102,9 +3163,9 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 6 }}>
         <div>
-          <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: 0 }}>Seguimiento activo</h2>
+          <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: 0 }}>{T("Seguimiento activo")}</h2>
           <p style={{ fontSize: 13, color: C.tintaSuave, margin: "4px 0 0" }}>
-            Reanaliza tu watchlist, guarda el historial de nota y precio, y marca la señal value clásica: la nota sube mientras el precio baja. Clic en una fila abre su ficha. Cuesta ~6 consultas por empresa.
+           {T("Reanaliza tu watchlist, guarda el historial de nota y precio, y marca la señal value clásica: la nota sube mientras el precio baja. Clic en una fila abre su ficha. Cuesta ~6 consultas por empresa.")}
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -3118,7 +3179,7 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
           </Boton>
           {filas.length > 0 && (
             <Boton secundario onClick={function () { generarInformeSeguimiento(filasVista, cartera); }}>
-              Imprimir / PDF
+             {T("Imprimir / PDF")}
             </Boton>
           )}
         </div>
@@ -3139,20 +3200,19 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
         const verde = media >= 0;
         return (
           <div style={{ background: verde ? C.verdeClaro : C.rojoClaro, border: "1.5px solid " + (verde ? C.verde : C.rojo), borderRadius: 6, padding: "12px 16px", margin: "10px 0", fontSize: 13 }}>
-            <div style={{ fontFamily: fontData, fontSize: 10, letterSpacing: 1, color: verde ? C.verde : C.rojo, marginBottom: 6 }}>CARTERA VIRTUAL · DESDE QUE CADA UNA ENTRÓ</div>
+            <div style={{ fontFamily: fontData, fontSize: 10, letterSpacing: 1, color: verde ? C.verde : C.rojo, marginBottom: 6 }}>{T("CARTERA VIRTUAL · DESDE QUE CADA UNA ENTRÓ")}</div>
             <div style={{ display: "flex", gap: 22, flexWrap: "wrap", alignItems: "baseline" }}>
               <span style={{ fontFamily: fontDisplay, fontSize: 26, fontWeight: 700, color: verde ? C.verde : C.rojo }}>
                 {media >= 0 ? "+" : ""}{fmt.pct(media)}
               </span>
               <span style={{ color: C.tintaSuave }}>
-                a partes iguales en {conDato.length} {conDato.length === 1 ? "empresa" : "empresas"}
+               {T("a partes iguales en")} {conDato.length} {conDato.length === 1 ? "empresa" : "empresas"}
               </span>
-              {mejor && <span style={{ fontFamily: fontData, fontSize: 12 }}>mejor: <b>{mejor.t}</b> {mejor.desdeEntrada >= 0 ? "+" : ""}{fmt.pct(mejor.desdeEntrada)}</span>}
-              {peor && peor !== mejor && <span style={{ fontFamily: fontData, fontSize: 12 }}>peor: <b>{peor.t}</b> {peor.desdeEntrada >= 0 ? "+" : ""}{fmt.pct(peor.desdeEntrada)}</span>}
+              {mejor && <span style={{ fontFamily: fontData, fontSize: 12 }}>{T("mejor:")} <b>{mejor.t}</b> {mejor.desdeEntrada >= 0 ? "+" : ""}{fmt.pct(mejor.desdeEntrada)}</span>}
+              {peor && peor !== mejor && <span style={{ fontFamily: fontData, fontSize: 12 }}>{T("peor:")} <b>{peor.t}</b> {peor.desdeEntrada >= 0 ? "+" : ""}{fmt.pct(peor.desdeEntrada)}</span>}
             </div>
             <p style={{ fontSize: 11.5, color: C.tintaSuave, margin: "8px 0 0", lineHeight: 1.5 }}>
-              No es tu cartera: son las que te quedaste mirando. Comparar las dos es lo que dice si
-              fijarse en algo sirvió de algo.
+             {T("No es tu cartera: son las que te quedaste mirando. Comparar las dos es lo que dice si fijarse en algo sirvió de algo.")}
             </p>
           </div>
         );
@@ -3161,7 +3221,7 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
       {senales.length > 0 && (
         <div style={{ background: C.verdeClaro, border: "1.5px solid " + C.verde, borderRadius: 6, padding: "10px 14px", margin: "10px 0", fontSize: 13, color: C.verde, fontWeight: 600 }}>
           {senales.length === 1 ? "1 señal value detectada: " : senales.length + " señales value detectadas: "}
-          {senales.map(function (f) { return f.t; }).join(", ")} — merecen ficha completa en Análisis.
+          {senales.map(function (f) { return f.t; }).join(", ")} {T("— merecen ficha completa en Análisis.")}
         </div>
       )}
 
@@ -3171,15 +3231,15 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid " + C.tinta, fontFamily: fontData, fontSize: 11, color: C.tintaSuave }}>
-                  <Th id="t" orden={ordenSeg} alternar={alternarSeg} alineado="left">EMPRESA</Th>
-                  <Th id="cuant" orden={ordenSeg} alternar={alternarSeg}>CUANT.</Th>
-                  <Th id="cual" orden={ordenSeg} alternar={alternarSeg}>CUAL.</Th>
-                  <Th id="media" orden={ordenSeg} alternar={alternarSeg}>GLOBAL</Th>
-                  <Th id="precio" orden={ordenSeg} alternar={alternarSeg} titulo="Clic para ordenar por lo que se ha movido hoy">PRECIO ACTUAL</Th>
-                  <Th id="fecha" orden={ordenSeg} alternar={alternarSeg}>FECHA ENTRADA</Th>
-                  <Th id="entrada" orden={ordenSeg} alternar={alternarSeg}>RENT. VIRTUAL</Th>
-                  <th style={{ padding: "0 9px 10px", textAlign: "right" }}>TENDENCIA</th>
-                  <Th id="senal" orden={ordenSeg} alternar={alternarSeg}>SEÑAL</Th>
+                  <Th id="t" orden={ordenSeg} alternar={alternarSeg} alineado="left">{T("EMPRESA")}</Th>
+                  <Th id="cuant" orden={ordenSeg} alternar={alternarSeg}>{T("CUANT.")}</Th>
+                  <Th id="cual" orden={ordenSeg} alternar={alternarSeg}>{T("CUAL.")}</Th>
+                  <Th id="media" orden={ordenSeg} alternar={alternarSeg}>{T("GLOBAL")}</Th>
+                  <Th id="precio" orden={ordenSeg} alternar={alternarSeg} titulo={T("Clic para ordenar por lo que se ha movido hoy")}>{T("PRECIO ACTUAL")}</Th>
+                  <Th id="fecha" orden={ordenSeg} alternar={alternarSeg}>{T("FECHA ENTRADA")}</Th>
+                  <Th id="entrada" orden={ordenSeg} alternar={alternarSeg}>{T("RENT. VIRTUAL")}</Th>
+                  <th style={{ padding: "0 9px 10px", textAlign: "right" }}>{T("TENDENCIA")}</th>
+                  <Th id="senal" orden={ordenSeg} alternar={alternarSeg}>{T("SEÑAL")}</Th>
                   <th style={{ padding: "10px 12px" }}></th>
                 </tr>
               </thead>
@@ -3218,7 +3278,7 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
                                 {dias[f.t].slice().reverse().map(function (d, i, todos) {
                                   return (
                                     <span key={i}
-                                      title={(d.enCurso ? "hoy, en curso" : new Date(d.cuando).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "short" })) + ": " + (d.pct >= 0 ? "+" : "") + fmt.num(d.pct, 2) + "%" + (d.de != null && d.a != null ? " · de " + fmt.num(d.de) + " a " + fmt.num(d.a) : "")}
+                                      title={(d.enCurso ? "hoy, en curso" : new Date(d.cuando).toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "short" })) + ": " + (d.pct >= 0 ? "+" : "") + fmt.num(d.pct, 2) + "%" + (d.de != null && d.a != null ? " · de " + fmt.num(d.de) + " a " + fmt.num(d.a) : "")}
                                       style={{ color: d.pct >= 0 ? C.verde : C.rojo, marginLeft: i ? 6 : 0, fontWeight: i === todos.length - 1 ? 700 : 400 }}>
                                       {d.pct >= 0 ? "+" : ""}{fmt.num(d.pct, 1)}
                                     </span>
@@ -3228,19 +3288,19 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
                               </span>
                             ) : f.ahora && f.ahora.pct != null ? (
                               <span style={{ color: f.ahora.pct < 0 ? C.rojo : C.verde, marginLeft: 4 }}>
-                                ({f.ahora.pct >= 0 ? "+" : ""}{fmt.num(f.ahora.pct, 2)}% hoy)
+                                ({f.ahora.pct >= 0 ? "+" : ""}{fmt.num(f.ahora.pct, 2)}{T("% hoy)")}
                               </span>
                             ) : null}
                             {!f.ahora ? (
                               <span style={{ display: "block", fontSize: 10, color: C.tintaSuave }}>
-                                de la última revisión{dPrecio != null ? " (" + (dPrecio >= 0 ? "+" : "") + fmt.pct(dPrecio) + ")" : ""}
+                               {T("de la última revisión")}{dPrecio != null ? " (" + (dPrecio >= 0 ? "+" : "") + fmt.pct(dPrecio) + ")" : ""}
                               </span>
                             ) : null}
                           </span>
                         ) : "—"}
                       </td>
                       <td style={{ padding: "9px 9px", textAlign: "right", fontFamily: fontData, fontSize: 11, color: C.tintaSuave, whiteSpace: "nowrap" }}>
-                        {f.entrada ? new Date(f.entrada.fecha).toLocaleDateString("es-ES") : "sin entrada"}
+                        {f.entrada ? new Date(f.entrada.fecha).toLocaleDateString(LOCALE) : "sin entrada"}
                       </td>
                       <td style={{ padding: "9px 9px", textAlign: "right", fontFamily: fontData }}>
                         {f.desdeEntrada == null ? (
@@ -3253,7 +3313,7 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
                               {f.desdeEntrada >= 0 ? "+" : ""}{fmt.pct(f.desdeEntrada)}
                             </b>
                             <span style={{ display: "block", fontSize: 10, color: C.tintaSuave }}>
-                              {f.diasDentro} días
+                              {f.diasDentro} {T("días")}
                             </span>
                           </span>
                         )}
@@ -3274,7 +3334,7 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
                       */}
                       <td title={f.ant && f.ult
                         ? "Entre las dos últimas revisiones (" +
-                          new Date(f.ant.fecha).toLocaleDateString("es-ES") + " → " + new Date(f.ult.fecha).toLocaleDateString("es-ES") + "): " +
+                          new Date(f.ant.fecha).toLocaleDateString(LOCALE) + " → " + new Date(f.ult.fecha).toLocaleDateString(LOCALE) + "): " +
                           "nota " + (f.ant.nota != null ? f.ant.nota : "n/d") + " → " + (f.ult.nota != null ? f.ult.nota : "n/d") +
                           (f.ant.precio && f.ult.precio
                             ? " · precio " + fmt.num(f.ant.precio) + " → " + fmt.num(f.ult.precio) + " (" + (dPrecio >= 0 ? "+" : "") + fmt.pct(dPrecio) + ")"
@@ -3284,7 +3344,7 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
                         {f.senal ? f.senal.texto : "—"}
                       </td>
                       <td style={{ padding: "9px 9px", textAlign: "right" }}>
-                        <button onClick={function (ev) { ev.stopPropagation(); quitar(f.t); }} style={{ background: "none", border: "none", color: C.rojo, cursor: "pointer", fontSize: 12 }}>quitar</button>
+                        <button onClick={function (ev) { ev.stopPropagation(); quitar(f.t); }} style={{ background: "none", border: "none", color: C.rojo, cursor: "pointer", fontSize: 12 }}>{T("quitar")}</button>
                       </td>
                     </tr>
                   );
@@ -3301,24 +3361,24 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
                 {filasVista.filter(function (f) { return abiertas.indexOf(f.t) !== -1 && f.hist.length > 1; }).map(function (f) {
                   const notas = f.hist.map(function (h) { return h.nota; }).filter(function (n) { return n != null; });
                   const precios = f.hist.map(function (h) { return h.precio; }).filter(function (x) { return x != null; });
-                  const desde = new Date(f.hist[0].fecha).toLocaleDateString("es-ES");
-                  const hasta = new Date(f.hist[f.hist.length - 1].fecha).toLocaleDateString("es-ES");
+                  const desde = new Date(f.hist[0].fecha).toLocaleDateString(LOCALE);
+                  const hasta = new Date(f.hist[f.hist.length - 1].fecha).toLocaleDateString(LOCALE);
                   return (
                     <tr key={f.t + "-puntos"} style={{ background: C.papel }}>
                       <td colSpan="10" style={{ padding: "14px 18px" }}>
                         <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, marginBottom: 10 }}>
-                          {f.t} · {f.hist.length} revisiones · del {desde} al {hasta}
+                          {f.t} · {f.hist.length} {T("revisiones · del")} {desde} {T("al")} {hasta}
                         </div>
                         <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
                           <div>
-                            <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, marginBottom: 4 }}>NOTA</div>
+                            <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, marginBottom: 4 }}>{T("NOTA")}</div>
                             <Chispa valores={notas} ancho={240} alto={54} color={C.verde} />
                             <div style={{ fontFamily: fontData, fontSize: 11, marginTop: 4 }}>
                               {notas.length ? Math.min.apply(null, notas) + " – " + Math.max.apply(null, notas) : "—"}
                             </div>
                           </div>
                           <div>
-                            <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, marginBottom: 4 }}>PRECIO</div>
+                            <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, marginBottom: 4 }}>{T("PRECIO")}</div>
                             <Chispa valores={precios} ancho={240} alto={54} color={C.laton} />
                             <div style={{ fontFamily: fontData, fontSize: 11, marginTop: 4 }}>
                               {precios.length ? fmt.num(Math.min.apply(null, precios)) + " – " + fmt.num(Math.max.apply(null, precios)) : "—"}
@@ -3329,7 +3389,7 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
                           {f.hist.slice().reverse().map(function (h, i) {
                             return (
                               <span key={i} style={{ whiteSpace: "nowrap" }}>
-                                {new Date(h.fecha).toLocaleDateString("es-ES")} · <b style={{ color: colorNota(h.nota) }}>{h.nota == null ? "—" : h.nota}</b> · {h.precio == null ? "—" : fmt.num(h.precio)}
+                                {new Date(h.fecha).toLocaleDateString(LOCALE)} · <b style={{ color: colorNota(h.nota) }}>{h.nota == null ? "—" : h.nota}</b> · {h.precio == null ? "—" : fmt.num(h.precio)}
                               </span>
                             );
                           })}
@@ -3344,13 +3404,13 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
         </div>
       ) : (
         <div style={{ background: C.blanco, border: "1px dashed " + C.linea, borderRadius: 6, padding: 36, textAlign: "center", marginTop: 8 }}>
-          <p style={{ fontFamily: fontDisplay, fontSize: 16, margin: "0 0 8px" }}>Aún no sigues ninguna empresa</p>
-          <p style={{ fontSize: 13, color: C.tintaSuave, margin: 0 }}>Analiza una empresa en la pestaña Análisis y pulsa «Añadir a seguimiento» en su ficha.</p>
+          <p style={{ fontFamily: fontDisplay, fontSize: 16, margin: "0 0 8px" }}>{T("Aún no sigues ninguna empresa")}</p>
+          <p style={{ fontSize: 13, color: C.tintaSuave, margin: 0 }}>{T("Analiza una empresa en la pestaña Análisis y pulsa «Añadir a seguimiento» en su ficha.")}</p>
         </div>
       )}
 
       <p style={{ fontSize: 11, color: C.tintaSuave, marginTop: 12, fontFamily: fontData }}>
-        Delfos no tiene servidor, así que no puede avisarte solo: el ritual es abrir esta pestaña y pulsar «Actualizar» cada pocos días. La señal se calcula contra la revisión anterior. CUAL. sale del botón «Calcular con noticias» de cada ficha (con «—», aún no pedida) y GLOBAL es la media de ambas notas.
+       {T("Delfos no tiene servidor, así que no puede avisarte solo: el ritual es abrir esta pestaña y pulsar «Actualizar» cada pocos días. La señal se calcula contra la revisión anterior. CUAL. sale del botón «Calcular con noticias» de cada ficha (con «—», aún no pedida) y GLOBAL es la media de ambas notas.")}
       </p>
     </div>
   );
@@ -3457,16 +3517,16 @@ function FilaRadar({ f, abierta, alPulsar, cargando, calculando, alCalcularNotas
         <tr>
           <td colSpan={4} style={{ padding: "4px 12px 14px 32px", background: C.papel }}>
             {cargando ? (
-              <div style={{ fontSize: 12, color: C.tintaSuave, padding: "8px 0" }}>Buscando las más castigadas del sector…</div>
+              <div style={{ fontSize: 12, color: C.tintaSuave, padding: "8px 0" }}>{T("Buscando las más castigadas del sector…")}</div>
             ) : f.empresas && f.empresas.length ? (
               <div>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                   <thead>
                     <tr style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave }}>
-                      <th style={{ textAlign: "left", padding: "4px 8px", letterSpacing: 1 }}>EMPRESA · CLIC PARA FICHA COMPLETA</th>
-                      <th style={{ textAlign: "right", padding: "4px 8px", letterSpacing: 1 }}>HOY</th>
-                      <th style={{ textAlign: "right", padding: "4px 8px", letterSpacing: 1 }}>DESDE MÁX. 52S</th>
-                      <th style={{ textAlign: "right", padding: "4px 8px", letterSpacing: 1 }}>NOTA CUANT.</th>
+                      <th style={{ textAlign: "left", padding: "4px 8px", letterSpacing: 1 }}>{T("EMPRESA · CLIC PARA FICHA COMPLETA")}</th>
+                      <th style={{ textAlign: "right", padding: "4px 8px", letterSpacing: 1 }}>{T("HOY")}</th>
+                      <th style={{ textAlign: "right", padding: "4px 8px", letterSpacing: 1 }}>{T("DESDE MÁX. 52S")}</th>
+                      <th style={{ textAlign: "right", padding: "4px 8px", letterSpacing: 1 }}>{T("NOTA CUANT.")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -3485,14 +3545,14 @@ function FilaRadar({ f, abierta, alPulsar, cargando, calculando, alCalcularNotas
                   </tbody>
                 </table>
                 <div style={{ marginTop: 8, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                  <span style={{ fontSize: 11, color: C.tintaSuave }}>Ordenadas de mayor a menor castigo. La nota se rellena al calcularla o al analizar la empresa.</span>
+                  <span style={{ fontSize: 11, color: C.tintaSuave }}>{T("Ordenadas de mayor a menor castigo. La nota se rellena al calcularla o al analizar la empresa.")}</span>
                   <Boton pequeno secundario onClick={function (ev) { ev.stopPropagation(); alCalcularNotas(); }} deshabilitado={calculando}>
                     {calculando ? "Calculando notas…" : "Calcular notas que falten"}
                   </Boton>
                 </div>
               </div>
             ) : (
-              <div style={{ fontSize: 12, color: C.tintaSuave, padding: "8px 0" }}>Sin detalle disponible.</div>
+              <div style={{ fontSize: 12, color: C.tintaSuave, padding: "8px 0" }}>{T("Sin detalle disponible.")}</div>
             )}
           </td>
         </tr>
@@ -3534,64 +3594,64 @@ function Comparativa({ analisis }) {
   }
   return (
     <div style={{ marginTop: 20, background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "16px 20px" }}>
-      <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1, marginBottom: 10 }}>COMPARATIVA CARA A CARA</div>
+      <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1, marginBottom: 10 }}>{T("COMPARATIVA CARA A CARA")}</div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-        <input value={selA} onChange={function (e) { setSelA(e.target.value.toUpperCase().trim()); }} list="delfos-lista-comparativa" placeholder="Empresa A — escribe el ticker" style={{ ...estiloSel, width: 220 }} />
-        <span style={{ fontFamily: fontDisplay, color: C.tintaSuave }}>contra</span>
-        <input value={selB} onChange={function (e) { setSelB(e.target.value.toUpperCase().trim()); }} list="delfos-lista-comparativa" placeholder="Empresa B — escribe el ticker" style={{ ...estiloSel, width: 220 }} />
+        <input value={selA} onChange={function (e) { setSelA(e.target.value.toUpperCase().trim()); }} list="delfos-lista-comparativa" placeholder={T("Empresa A — escribe el ticker")} style={{ ...estiloSel, width: 220 }} />
+        <span style={{ fontFamily: fontDisplay, color: C.tintaSuave }}>{T("contra")}</span>
+        <input value={selB} onChange={function (e) { setSelB(e.target.value.toUpperCase().trim()); }} list="delfos-lista-comparativa" placeholder={T("Empresa B — escribe el ticker")} style={{ ...estiloSel, width: 220 }} />
         <datalist id="delfos-lista-comparativa">
           {claves.map(function (k) { return <option key={k} value={k} />; })}
         </datalist>
-        <span style={{ fontSize: 11, color: C.tintaSuave }}>(solo empresas ya analizadas, A-Z)</span>
+        <span style={{ fontSize: 11, color: C.tintaSuave }}>{T("(solo empresas ya analizadas, A-Z)")}</span>
       </div>
       {A && B && (
         <div style={{ overflowX: "auto", marginTop: 14 }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr style={{ borderBottom: "2px solid " + C.tinta }}>
-                <th style={{ textAlign: "left", padding: "8px 10px", fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>INDICADOR</th>
+                <th style={{ textAlign: "left", padding: "8px 10px", fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>{T("INDICADOR")}</th>
                 <th style={{ textAlign: "right", padding: "8px 10px" }}>{A.ticker}<div style={{ fontSize: 10, color: C.tintaSuave, fontWeight: 400 }}>{A.nombre}</div></th>
                 <th style={{ textAlign: "right", padding: "8px 10px" }}>{B.ticker}<div style={{ fontSize: 10, color: C.tintaSuave, fontWeight: 400 }}>{B.nombre}</div></th>
               </tr>
             </thead>
             <tbody>
               <tr style={{ borderBottom: "1px dotted " + C.linea }}>
-                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>VEREDICTO</td>
+                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>{T("VEREDICTO")}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right" }}>{celdaVeredicto(A)}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right" }}>{celdaVeredicto(B)}</td>
               </tr>
               <tr style={{ borderBottom: "1px dotted " + C.linea }}>
-                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>NOTA CUANTITATIVA</td>
+                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>{T("NOTA CUANTITATIVA")}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData }}>{celdaNota(A)}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData }}>{celdaNota(B)}</td>
               </tr>
               <tr style={{ borderBottom: "1px dotted " + C.linea }}>
-                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>PRECIO ACTUAL</td>
+                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>{T("PRECIO ACTUAL")}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData, fontWeight: 600 }}>{celdaPrecio(A)}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData, fontWeight: 600 }}>{celdaPrecio(B)}</td>
               </tr>
               <tr style={{ borderBottom: "1px dotted " + C.linea }}>
-                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>PRECIO OBJETIVO 5A · RENTABILIDAD ESPERADA</td>
+                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>{T("PRECIO OBJETIVO 5A · RENTABILIDAD ESPERADA")}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData, fontWeight: 600 }}>{celdaObjetivo(A)}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData, fontWeight: 600 }}>{celdaObjetivo(B)}</td>
               </tr>
               <tr style={{ borderBottom: "1px dotted " + C.linea }}>
-                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>POTENCIAL A 5 AÑOS</td>
+                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>{T("POTENCIAL A 5 AÑOS")}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData }}>{celdaPotencial(A)}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData }}>{celdaPotencial(B)}</td>
               </tr>
               <tr style={{ borderBottom: "1px dotted " + C.linea }}>
-                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>TIR ANUAL ESTIMADA (5A)</td>
+                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>{T("TIR ANUAL ESTIMADA (5A)")}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData }}>{celdaTir(A)}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData }}>{celdaTir(B)}</td>
               </tr>
               <tr style={{ borderBottom: "1px dotted " + C.linea }}>
-                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>PRECIO OBJETIVO (Wall Street)</td>
+                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>{T("PRECIO OBJETIVO (Wall Street)")}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData, fontWeight: 600 }}>{celdaObjWS(A)}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData, fontWeight: 600 }}>{celdaObjWS(B)}</td>
               </tr>
               <tr style={{ borderBottom: "1px dotted " + C.linea }}>
-                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>RECOMENDACIÓN (Wall Street)</td>
+                <td style={{ padding: "7px 10px", fontSize: 12, color: C.tintaSuave }}>{T("RECOMENDACIÓN (Wall Street)")}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData }}>{celdaRecoWS(A)}</td>
                 <td style={{ padding: "7px 10px", textAlign: "right", fontFamily: fontData }}>{celdaRecoWS(B)}</td>
               </tr>
@@ -3638,34 +3698,34 @@ function ProyeccionPanel({ a }) {
   return (
     <div style={{ marginTop: 20, background: val ? C.verdeClaro : C.blanco, border: val ? "1px solid " + C.verde + "33" : "1px dashed " + C.linea, borderRadius: 6, padding: "14px 18px" }}>
       <div style={{ fontFamily: fontData, fontSize: 11, color: val ? C.verde : C.tintaSuave, letterSpacing: 1, marginBottom: 8 }}>
-        PROYECCIÓN A 5 AÑOS · RENTABILIDAD ESPERADA{manual ? " · CON TU ESTIMACIÓN" : ""}
+       {T("PROYECCIÓN A 5 AÑOS · RENTABILIDAD ESPERADA")}{manual ? " · CON TU ESTIMACIÓN" : ""}
       </div>
       {val ? (
         <div>
           <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
             <div>
-              <div style={{ fontSize: 11, color: C.tintaSuave }}>Precio estimado</div>
+              <div style={{ fontSize: 11, color: C.tintaSuave }}>{T("Precio estimado")}</div>
               <div style={{ fontFamily: fontData, fontSize: 18, fontWeight: 700 }}>{fmt.moneda(val.precio5, a.moneda)}</div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: C.tintaSuave }}>Potencial</div>
+              <div style={{ fontSize: 11, color: C.tintaSuave }}>{T("Potencial")}</div>
               <div style={{ fontFamily: fontData, fontSize: 18, fontWeight: 700, color: val.potencial > 0 ? C.verde : C.rojo }}>{fmt.pct(val.potencial, 0)}</div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: C.tintaSuave }}>TIR 3 años</div>
+              <div style={{ fontSize: 11, color: C.tintaSuave }}>{T("TIR 3 años")}</div>
               <div style={{ fontFamily: fontData, fontSize: 18, fontWeight: 700 }}>{fmt.pct(val.tir3)}</div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: C.tintaSuave }}>TIR 5 años</div>
+              <div style={{ fontSize: 11, color: C.tintaSuave }}>{T("TIR 5 años")}</div>
               <div style={{ fontFamily: fontData, fontSize: 18, fontWeight: 700 }}>{fmt.pct(val.tir5)}</div>
             </div>
           </div>
           <div style={{ fontSize: 11, color: C.tintaSuave, marginTop: 8 }}>
-            Supuestos: crecimiento del EPS al {fmt.pct(val.g)}{manual ? " — estimación tuya, no del histórico" : " (histórico, con tope prudente del 25 %)"} y PER objetivo de {fmt.num(val.perObjetivo, 0)}. Incluye dividendo.
+           {T("Supuestos: crecimiento del EPS al")} {fmt.pct(val.g)}{manual ? " — estimación tuya, no del histórico" : " (histórico, con tope prudente del 25 %)"} {T("y PER objetivo de")} {fmt.num(val.perObjetivo, 0)}{T(". Incluye dividendo.")}
           </div>
           {manual && (
             <div style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <span style={{ fontSize: 11, color: C.tintaSuave }}>Ajusta tu crecimiento estimado:</span>
+              <span style={{ fontSize: 11, color: C.tintaSuave }}>{T("Ajusta tu crecimiento estimado:")}</span>
               <Campo valor={gManual} onChange={setGManual} placeholder="%" tipo="number" ancho={80} />
             </div>
           )}
@@ -3673,13 +3733,13 @@ function ProyeccionPanel({ a }) {
       ) : (
         <div style={{ fontSize: 12, color: C.tintaSuave, lineHeight: 1.6 }}>
           {sinBeneficios ? (
-            <span>No se puede proyectar: la empresa no tiene beneficios (EPS ≤ 0) y el método de múltiplos sobre beneficios no aplica aquí. Síguela por el índice cualitativo y la tendencia hasta que gane dinero.</span>
+            <span>{T("No se puede proyectar: la empresa no tiene beneficios (EPS ≤ 0) y el método de múltiplos sobre beneficios no aplica aquí. Síguela por el índice cualitativo y la tendencia hasta que gane dinero.")}</span>
           ) : (
             <div>
-              <span>No se puede proyectar con el histórico disponible: el crecimiento del EPS es negativo o insuficiente. Si tú tienes una tesis de crecimiento propia, ponla y Delfos proyecta con ella:</span>
+              <span>{T("No se puede proyectar con el histórico disponible: el crecimiento del EPS es negativo o insuficiente. Si tú tienes una tesis de crecimiento propia, ponla y Delfos proyecta con ella:")}</span>
               <div style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <Campo valor={gManual} onChange={setGManual} placeholder="crecimiento anual, %" tipo="number" ancho={170} />
-                <span style={{ fontSize: 11, color: C.tintaSuave }}>p. ej. 8 para un 8 % anual — sé conservador</span>
+                <Campo valor={gManual} onChange={setGManual} placeholder={T("crecimiento anual, %")} tipo="number" ancho={170} />
+                <span style={{ fontSize: 11, color: C.tintaSuave }}>{T("p. ej. 8 para un 8 % anual — sé conservador")}</span>
               </div>
             </div>
           )}
@@ -3745,7 +3805,8 @@ async function cadenaDeValor(empresa, anthropicKey) {
     "- Si te doy varias empresas, marca con \"sirveATodas\": true las que trabajen para todas.\n\n" +
     "Devuelve SOLO un JSON con esta forma, sin texto alrededor:\n" +
     '{"empresas":[{"ticker":"XXXX","nombre":"...","papel":"proveedor|cliente|competidor|palas",' +
-    '"porque":"una línea diciendo qué papel tiene","fuente":"de dónde lo has sacado","sirveATodas":false}]}';
+    '"porque":"una línea diciendo qué papel tiene","fuente":"de dónde lo has sacado","sirveATodas":false}]}\n\n' +
+    'El texto de "porque" y "fuente", escrito en ' + EN_QUE_IDIOMA + '. Las claves y los valores de "papel", tal cual están aquí: la pantalla los reconoce por esas palabras.';
 
   const resp = await buscarConTope(ANTHROPIC_BASE, {
     method: "POST",
@@ -4091,22 +4152,20 @@ function Cadena({ apiKey, roicKey, anthropicKey, analisis, setAnalisis, cadena, 
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 10 }}>
         <div>
-          <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: 0 }}>Cadena de valor</h2>
+          <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: 0 }}>{T("Cadena de valor")}</h2>
           <p style={{ fontSize: 13, color: C.tintaSuave, margin: "4px 0 0", maxWidth: 640 }}>
-            Quién le vende, quién le compra, quién compite y quién vende las palas — el que gana pase lo
-            que pase. Sin los filtros del Vivero, así que salen empresas consolidadas que allí no caben.
-            Dos empresas separadas por coma y se marcan las que sirven a las dos.
+           {T("Quién le vende, quién le compra, quién compite y quién vende las palas — el que gana pase lo que pase. Sin los filtros del Vivero, así que salen empresas consolidadas que allí no caben. Dos empresas separadas por coma y se marcan las que sirven a las dos.")}
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <Campo valor={deQuien} onChange={setDeQuien} placeholder="Tesla, Nvidia" ancho={220} onEnter={buscar} />
+          <Campo valor={deQuien} onChange={setDeQuien} placeholder={T("Tesla, Nvidia")} ancho={220} onEnter={buscar} />
           <Boton onClick={buscar} deshabilitado={buscando || calculando}>{buscando ? "Buscando…" : "Buscar cadena"}</Boton>
         </div>
       </div>
 
       {fallo && (
         <div style={{ background: C.rojoClaro, border: "1px solid " + C.rojo, borderRadius: 6, padding: "10px 14px", margin: "12px 0", fontSize: 13, color: C.tinta }}>
-          <b>No se ha podido:</b> {fallo}
+          <b>{T("No se ha podido:")}</b> {fallo}
         </div>
       )}
 
@@ -4116,7 +4175,7 @@ function Cadena({ apiKey, roicKey, anthropicKey, analisis, setAnalisis, cadena, 
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, margin: "10px 0 8px" }}>
             <span style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave }}>
-              {"CADENA DE " + cadena.de.toUpperCase() + " · " + new Date(cadena.fecha).toLocaleString("es-ES") + " · " + cadena.empresas.length + " empresas"}
+              {"CADENA DE " + cadena.de.toUpperCase() + " · " + new Date(cadena.fecha).toLocaleString(LOCALE) + " · " + cadena.empresas.length + " empresas"}
             </span>
             <Boton pequeno secundario onClick={calcularNotas} deshabilitado={calculando || buscando}>
               {calculando ? "Calculando " + progreso : "Calcular notas que falten"}
@@ -4125,11 +4184,8 @@ function Cadena({ apiKey, roicKey, anthropicKey, analisis, setAnalisis, cadena, 
 
           {/* Lo que hay que saber antes de creérsela. */}
           <div style={{ background: C.latonClaro, border: "1px solid " + C.laton, borderRadius: 6, padding: "10px 14px", marginBottom: 10, fontSize: 12, lineHeight: 1.55 }}>
-            <strong style={{ fontFamily: fontData, fontSize: 10, letterSpacing: 1, color: C.laton, display: "block", marginBottom: 4 }}>ESTA LISTA NO ES UN DATO</strong>
-            La ha escrito un modelo buscando en la web, así que puede incluir relaciones que no existen:
-            cada empresa trae el porqué y la fuente para que puedas comprobarlo. Y la búsqueda web
-            encuentra el consenso —lo que ya se está contando—, que suele ser lo que ya ha subido.
-            Lo que separa una idea de un titular son los números, no la lista.
+            <strong style={{ fontFamily: fontData, fontSize: 10, letterSpacing: 1, color: C.laton, display: "block", marginBottom: 4 }}>{T("ESTA LISTA NO ES UN DATO")}</strong>
+           {T("La ha escrito un modelo buscando en la web, así que puede incluir relaciones que no existen: cada empresa trae el porqué y la fuente para que puedas comprobarlo. Y la búsqueda web encuentra el consenso —lo que ya se está contando—, que suele ser lo que ya ha subido. Lo que separa una idea de un titular son los números, no la lista.")}
           </div>
 
           <div style={{ background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, overflow: "hidden" }}>
@@ -4137,10 +4193,10 @@ function Cadena({ apiKey, roicKey, anthropicKey, analisis, setAnalisis, cadena, 
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
                   <tr style={{ borderBottom: "2px solid " + C.tinta, fontFamily: fontData, fontSize: 11, color: C.tintaSuave }}>
-                    <Th id="ticker" orden={ordenCad} alternar={alternarCad} alineado="left">EMPRESA · CLIC PARA FICHA</Th>
-                    <Th id="papel" orden={ordenCad} alternar={alternarCad} alineado="left">PAPEL</Th>
-                    <Th id="per" orden={ordenCad} alternar={alternarCad}>PER</Th>
-                    <Th id="nota" orden={ordenCad} alternar={alternarCad}>NOTA</Th>
+                    <Th id="ticker" orden={ordenCad} alternar={alternarCad} alineado="left">{T("EMPRESA · CLIC PARA FICHA")}</Th>
+                    <Th id="papel" orden={ordenCad} alternar={alternarCad} alineado="left">{T("PAPEL")}</Th>
+                    <Th id="per" orden={ordenCad} alternar={alternarCad}>{T("PER")}</Th>
+                    <Th id="nota" orden={ordenCad} alternar={alternarCad}>{T("NOTA")}</Th>
                     <th style={{ padding: "10px 12px" }}></th>
                   </tr>
                 </thead>
@@ -4152,7 +4208,7 @@ function Cadena({ apiKey, roicKey, anthropicKey, analisis, setAnalisis, cadena, 
                         style={{ cursor: "pointer", borderBottom: "1px dotted " + C.linea, background: f.sirveATodas ? C.verdeClaro : "transparent" }}>
                         <td style={{ padding: "9px 12px" }}>
                           <b style={{ fontFamily: fontData }}>{f.ticker}</b> <span style={{ color: C.tintaSuave }}>{f.nombre}</span>
-                          {f.sirveATodas ? <span style={{ fontFamily: fontData, fontSize: 10, color: C.verde, fontWeight: 700 }}> · SIRVE A TODAS</span> : null}
+                          {f.sirveATodas ? <span style={{ fontFamily: fontData, fontSize: 10, color: C.verde, fontWeight: 700 }}> {T("· SIRVE A TODAS")}</span> : null}
                           {f.porque ? (
                             <div style={{ fontSize: 11, color: C.tintaSuave, lineHeight: 1.45, marginTop: 2, maxWidth: 460 }}>
                               {f.porque}{f.fuente ? <span style={{ fontFamily: fontData, fontSize: 10 }}> · {f.fuente}</span> : null}
@@ -4182,15 +4238,14 @@ function Cadena({ apiKey, roicKey, anthropicKey, analisis, setAnalisis, cadena, 
             </div>
           </div>
           <p style={{ fontSize: 11.5, color: C.tintaSuave, lineHeight: 1.6, marginTop: 10 }}>
-            Las palas y las que sirven a varias van primero: son las dos cosas que se vienen a buscar
-            aquí. Quien depende de un solo cliente aguanta peor que quien le vende a todo el sector.
+           {T("Las palas y las que sirven a varias van primero: son las dos cosas que se vienen a buscar aquí. Quien depende de un solo cliente aguanta peor que quien le vende a todo el sector.")}
           </p>
         </div>
       ) : (
         <div style={{ background: C.blanco, border: "1px dashed " + C.linea, borderRadius: 6, padding: "30px 20px", textAlign: "center", marginTop: 10 }}>
-          <p style={{ fontFamily: fontDisplay, fontSize: 17, margin: 0 }}>Quien vende las palas gana la fiebre del oro</p>
+          <p style={{ fontFamily: fontDisplay, fontSize: 17, margin: 0 }}>{T("Quien vende las palas gana la fiebre del oro")}</p>
           <p style={{ fontSize: 13, color: C.tintaSuave, margin: "6px 0 0" }}>
-            Escribe una empresa que lo esté petando y mira quién cobra por detrás.
+           {T("Escribe una empresa que lo esté petando y mira quién cobra por detrás.")}
           </p>
         </div>
       )}
@@ -4215,7 +4270,7 @@ function Vivero({ apiKey, roicKey, analisis, setAnalisis, vivero, setVivero, set
 
   const buscar = async () => {
     if (buscando) return;
-    if (!apiKey) { setAviso("El Vivero necesita tu clave de FMP — guárdala en Ajustes"); irAAjustes(); return; }
+    if (!apiKey) { setAviso(T("El Vivero necesita tu clave de FMP — guárdala en Ajustes")); irAAjustes(); return; }
     setBuscando(true);
     try {
       /*
@@ -4282,14 +4337,14 @@ function Vivero({ apiKey, roicKey, analisis, setAnalisis, vivero, setVivero, set
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 6 }}>
         <div>
-          <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: 0 }}>Vivero de promesas</h2>
+          <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: 0 }}>{T("Vivero de promesas")}</h2>
           <p style={{ fontSize: 13, color: C.tintaSuave, margin: "4px 0 0", maxWidth: 640 }}>
-            Small y mid caps de EE. UU. (1.000–30.000 M$) en su punto de inflexión: beneficio positivo creciendo &gt;20 % anual o recién estrenado, ventas creciendo, y el crecimiento aún barato (PEG). Barre la franja por tramos de capitalización —no una muestra— y cada pasada mira las cuentas de hasta 260 empresas, continuando por donde se quedó la anterior. Tarda un par de minutos.
+           {T("Small y mid caps de EE. UU. (1.000–30.000 M$) en su punto de inflexión: beneficio positivo creciendo >20 % anual o recién estrenado, ventas creciendo, y el crecimiento aún barato (PEG). Barre la franja por tramos de capitalización —no una muestra— y cada pasada mira las cuentas de hasta 260 empresas, continuando por donde se quedó la anterior. Tarda un par de minutos.")}
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <select value={sector} onChange={function (e) { setSector(e.target.value); }} style={{ background: C.blanco, border: "1.5px solid " + C.linea, borderRadius: 4, padding: "8px 10px", fontFamily: fontData, fontSize: 13, color: C.tinta }}>
-            <option value="">Todos los sectores</option>
+            <option value="">{T("Todos los sectores")}</option>
             {SECTORES_VIVERO.map(function (s) { return <option key={s} value={s}>{s}</option>; })}
           </select>
           <Boton onClick={buscar} deshabilitado={buscando || calculandoNotas}>{buscando ? (progreso || "Buscando…") : "Buscar promesas"}</Boton>
@@ -4300,7 +4355,7 @@ function Vivero({ apiKey, roicKey, analisis, setAnalisis, vivero, setVivero, set
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, margin: "10px 0 6px" }}>
             <span style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave }}>
-              {"BARRIDO · " + new Date(vivero.fecha).toLocaleString("es-ES") +
+              {"BARRIDO · " + new Date(vivero.fecha).toLocaleString(LOCALE) +
                 (vivero.sector ? " · sector: " + vivero.sector : " · todos los sectores") +
                 (vivero.universo
                   ? " · miradas " + vivero.miradas + " de " + vivero.universo +
@@ -4326,16 +4381,16 @@ function Vivero({ apiKey, roicKey, analisis, setAnalisis, vivero, setVivero, set
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
                   <tr style={{ borderBottom: "2px solid " + C.tinta, fontFamily: fontData, fontSize: 11, color: C.tintaSuave }}>
-                    <Th id="ticker" orden={ordenViv} alternar={alternarViv} alineado="left">EMPRESA · CLIC PARA FICHA</Th>
-                    <Th id="cap" orden={ordenViv} alternar={alternarViv}>CAP.</Th>
-                    <Th id="ventas" orden={ordenViv} alternar={alternarViv}>VENTAS</Th>
-                    <Th id="eps" orden={ordenViv} alternar={alternarViv}>EPS</Th>
-                    <Th id="per" orden={ordenViv} alternar={alternarViv}>PER</Th>
-                    <Th id="peg" orden={ordenViv} alternar={alternarViv}>PEG</Th>
-                    <Th id="dd" orden={ordenViv} alternar={alternarViv}>VS MÁX. 52S</Th>
-                    <Th id="nota" orden={ordenViv} alternar={alternarViv}>NOTA</Th>
+                    <Th id="ticker" orden={ordenViv} alternar={alternarViv} alineado="left">{T("EMPRESA · CLIC PARA FICHA")}</Th>
+                    <Th id="cap" orden={ordenViv} alternar={alternarViv}>{T("CAP.")}</Th>
+                    <Th id="ventas" orden={ordenViv} alternar={alternarViv}>{T("VENTAS")}</Th>
+                    <Th id="eps" orden={ordenViv} alternar={alternarViv}>{T("EPS")}</Th>
+                    <Th id="per" orden={ordenViv} alternar={alternarViv}>{T("PER")}</Th>
+                    <Th id="peg" orden={ordenViv} alternar={alternarViv}>{T("PEG")}</Th>
+                    <Th id="dd" orden={ordenViv} alternar={alternarViv}>{T("VS MÁX. 52S")}</Th>
+                    <Th id="nota" orden={ordenViv} alternar={alternarViv}>{T("NOTA")}</Th>
                     <Th id="est" orden={ordenViv} alternar={alternarViv} alineado="center">★</Th>
-                    <th style={{ textAlign: "center", padding: "10px 12px", letterSpacing: 1 }}>AVISOS</th>
+                    <th style={{ textAlign: "center", padding: "10px 12px", letterSpacing: 1 }}>{T("AVISOS")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -4370,7 +4425,7 @@ function Vivero({ apiKey, roicKey, analisis, setAnalisis, vivero, setVivero, set
                           {(cndN.avisos || []).map(function (av) {
                             return <span key={av.clave} title={av.detalle} style={{ marginLeft: 3, cursor: "help" }}>{av.icono}</span>;
                           })}
-                          {(!cndN.avisos || !cndN.avisos.length) && <span style={{ color: C.verde, fontFamily: fontData, fontSize: 11 }}>limpia</span>}
+                          {(!cndN.avisos || !cndN.avisos.length) && <span style={{ color: C.verde, fontFamily: fontData, fontSize: 11 }}>{T("limpia")}</span>}
                         </td>
                       </tr>
                     );
@@ -4380,13 +4435,13 @@ function Vivero({ apiKey, roicKey, analisis, setAnalisis, vivero, setVivero, set
             </div>
           </div>
           <p style={{ fontSize: 11, color: C.tintaSuave, marginTop: 12, fontFamily: fontData, lineHeight: 1.7 }}>
-            ★ — síntesis de todo (PEG, crecimiento, castigo del precio, avisos y nota): 3★ caza prioritaria · 2★ interesante · 1★ vigilar · sin estrella, mejor pasar. La tabla se ordena por estrellas (y se reordena al calcular notas), o por la columna que cliques en la cabecera. AVISOS — ⚠ cíclica: el crecimiento puede ser pico de ciclo · 🩹 rebote: EPS disparado con ventas planas, huele a recuperación contable · ⚙ márgenes: el beneficio crece mucho más que las ventas, y los márgenes tienen techo · «limpia»: sin pegas automáticas (que no es lo mismo que sin riesgos). Pasa el ratón por cada icono para el detalle. «Estreno 🐣» = primer ejercicio en beneficios. Reglas del juego: posiciones pequeñas (2-3 %), ficha completa + cualitativo antes de tocar nada, y paciencia de años con las que aciertes.
+           {T("★ — síntesis de todo (PEG, crecimiento, castigo del precio, avisos y nota): 3★ caza prioritaria · 2★ interesante · 1★ vigilar · sin estrella, mejor pasar. La tabla se ordena por estrellas (y se reordena al calcular notas), o por la columna que cliques en la cabecera. AVISOS — ⚠ cíclica: el crecimiento puede ser pico de ciclo · 🩹 rebote: EPS disparado con ventas planas, huele a recuperación contable · ⚙ márgenes: el beneficio crece mucho más que las ventas, y los márgenes tienen techo · «limpia»: sin pegas automáticas (que no es lo mismo que sin riesgos). Pasa el ratón por cada icono para el detalle. «Estreno 🐣» = primer ejercicio en beneficios. Reglas del juego: posiciones pequeñas (2-3 %), ficha completa + cualitativo antes de tocar nada, y paciencia de años con las que aciertes.")}
           </p>
         </div>
       ) : (
         <div style={{ background: C.blanco, border: "1px dashed " + C.linea, borderRadius: 6, padding: 40, textAlign: "center", marginTop: 10 }}>
-          <p style={{ fontFamily: fontDisplay, fontSize: 17, margin: "0 0 8px" }}>Las futuras grandes se compran en la inflexión, no en la IPO</p>
-          <p style={{ fontSize: 13, color: C.tintaSuave, margin: 0 }}>Barre el mercado en busca de pequeñas que acaban de aprender a ganar dinero — y que aún cotizan como si no supieran.</p>
+          <p style={{ fontFamily: fontDisplay, fontSize: 17, margin: "0 0 8px" }}>{T("Las futuras grandes se compran en la inflexión, no en la IPO")}</p>
+          <p style={{ fontSize: 13, color: C.tintaSuave, margin: 0 }}>{T("Barre el mercado en busca de pequeñas que acaban de aprender a ganar dinero — y que aún cotizan como si no supieran.")}</p>
         </div>
       )}
     </div>
@@ -4483,7 +4538,7 @@ function Lideres({ apiKey, lideres, setLideres, setAviso, irAAjustes, abrirAnali
 
   const escanear = async () => {
     if (escaneando) return;
-    if (!apiKey) { setAviso("Los Líderes necesitan tu clave de FMP — guárdala en Ajustes"); irAAjustes(); return; }
+    if (!apiKey) { setAviso(T("Los Líderes necesitan tu clave de FMP — guárdala en Ajustes")); irAAjustes(); return; }
     setEscaneando(true);
     try {
       const filas = await escanearLideres(apiKey, setProgreso);
@@ -4508,9 +4563,9 @@ function Lideres({ apiKey, lideres, setLideres, setAviso, irAAjustes, abrirAnali
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 6 }}>
         <div>
-          <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: 0 }}>Líderes · fuerza relativa (O'Neil)</h2>
+          <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: 0 }}>{T("Líderes · fuerza relativa (O'Neil)")}</h2>
           <p style={{ fontSize: 13, color: C.tintaSuave, margin: "4px 0 0", maxWidth: 660 }}>
-            Rendimiento contra el S&P 500 a 1, 3, 6 y 12 meses, en percentiles 0-99 dentro de las ~120 grandes de EE. UU. La fórmula «tendencia sólida» pondera el largo plazo (6M y 1A al 40 %). Cada escaneo cuesta ~120 consultas y tarda un minuto.
+           {T("Rendimiento contra el S&P 500 a 1, 3, 6 y 12 meses, en percentiles 0-99 dentro de las ~120 grandes de EE. UU. La fórmula «tendencia sólida» pondera el largo plazo (6M y 1A al 40 %). Cada escaneo cuesta ~120 consultas y tarda un minuto.")}
           </p>
         </div>
         <Boton onClick={escanear} deshabilitado={escaneando}>{escaneando ? (progreso || "Midiendo…") : lideres ? "Reescanear" : "Buscar líderes"}</Boton>
@@ -4519,20 +4574,20 @@ function Lideres({ apiKey, lideres, setLideres, setAviso, irAAjustes, abrirAnali
       {lideres && lideres.filas ? (
         <div>
           <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, margin: "10px 0 6px" }}>
-            ESCANEO · {new Date(lideres.fecha).toLocaleString("es-ES")} · top {lideres.filas.length} por fuerza sostenida
+           {T("ESCANEO ·")} {new Date(lideres.fecha).toLocaleString(LOCALE)} {T("· top")} {lideres.filas.length} {T("por fuerza sostenida")}
           </div>
           <div style={{ background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, overflow: "hidden" }}>
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
                   <tr style={{ borderBottom: "2px solid " + C.tinta, fontFamily: fontData, fontSize: 11, color: C.tintaSuave }}>
-                    <Th id="ticker" orden={ordenLid} alternar={alternarLid} alineado="left">EMPRESA · CLIC PARA FICHA</Th>
-                    <Th id="rs" orden={ordenLid} alternar={alternarLid} alineado="center">RS</Th>
-                    <Th id="m1" orden={ordenLid} alternar={alternarLid} alineado="center">1M</Th>
-                    <Th id="m3" orden={ordenLid} alternar={alternarLid} alineado="center">3M</Th>
-                    <Th id="m6" orden={ordenLid} alternar={alternarLid} alineado="center">6M</Th>
-                    <Th id="a1" orden={ordenLid} alternar={alternarLid} alineado="center">1A</Th>
-                    <Th id="ret12" orden={ordenLid} alternar={alternarLid}>RENT. 12M</Th>
+                    <Th id="ticker" orden={ordenLid} alternar={alternarLid} alineado="left">{T("EMPRESA · CLIC PARA FICHA")}</Th>
+                    <Th id="rs" orden={ordenLid} alternar={alternarLid} alineado="center">{T("RS")}</Th>
+                    <Th id="m1" orden={ordenLid} alternar={alternarLid} alineado="center">{T("1M")}</Th>
+                    <Th id="m3" orden={ordenLid} alternar={alternarLid} alineado="center">{T("3M")}</Th>
+                    <Th id="m6" orden={ordenLid} alternar={alternarLid} alineado="center">{T("6M")}</Th>
+                    <Th id="a1" orden={ordenLid} alternar={alternarLid} alineado="center">{T("1A")}</Th>
+                    <Th id="ret12" orden={ordenLid} alternar={alternarLid}>{T("RENT. 12M")}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -4557,13 +4612,13 @@ function Lideres({ apiKey, lideres, setLideres, setAviso, irAAjustes, abrirAnali
             </div>
           </div>
           <p style={{ fontSize: 11, color: C.tintaSuave, marginTop: 12, fontFamily: fontData, lineHeight: 1.7 }}>
-            RS = percentil de fuerza frente al S&P 500 dentro del universo escaneado (99 = el más fuerte). Filosofía espejo del Radar: aquí se compra persistencia del liderazgo, no reversión del pánico. El combo con mejor respaldo: líderes de esta lista que además aprueben su ficha value — fuerza con fundamento. Un chip que se apaga (1M rojo con 6M/1A verdes) puede ser descanso o techo: la Tendencia y el cualitativo de su ficha lo dirimen.
+           {T("RS = percentil de fuerza frente al S&P 500 dentro del universo escaneado (99 = el más fuerte). Filosofía espejo del Radar: aquí se compra persistencia del liderazgo, no reversión del pánico. El combo con mejor respaldo: líderes de esta lista que además aprueben su ficha value — fuerza con fundamento. Un chip que se apaga (1M rojo con 6M/1A verdes) puede ser descanso o techo: la Tendencia y el cualitativo de su ficha lo dirimen.")}
           </p>
         </div>
       ) : (
         <div style={{ background: C.blanco, border: "1px dashed " + C.linea, borderRadius: 6, padding: 40, textAlign: "center", marginTop: 10 }}>
-          <p style={{ fontFamily: fontDisplay, fontSize: 17, margin: "0 0 8px" }}>«La fuerza llama a la fuerza»</p>
-          <p style={{ fontSize: 13, color: C.tintaSuave, margin: 0 }}>Mide qué grandes valores llevan meses batiendo al índice de forma sostenida — el terreno de caza de la tendencia sólida.</p>
+          <p style={{ fontFamily: fontDisplay, fontSize: 17, margin: "0 0 8px" }}>{T("«La fuerza llama a la fuerza»")}</p>
+          <p style={{ fontSize: 13, color: C.tintaSuave, margin: 0 }}>{T("Mide qué grandes valores llevan meses batiendo al índice de forma sostenida — el terreno de caza de la tendencia sólida.")}</p>
         </div>
       )}
     </div>
@@ -4692,7 +4747,7 @@ function PanelConsenso({ actual, onConsultar, consultando }) {
   return (
     <div style={{ marginTop: 14, background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "14px 18px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>WALL STREET · CONSENSO DE ANALISTAS</div>
+        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>{T("WALL STREET · CONSENSO DE ANALISTAS")}</div>
         <Boton pequeno secundario onClick={onConsultar} deshabilitado={consultando}>{consultando ? "Consultando…" : cw ? "Actualizar consenso" : "Consultar consenso"}</Boton>
       </div>
       {cw ? (
@@ -4700,29 +4755,29 @@ function PanelConsenso({ actual, onConsultar, consultando }) {
           <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
             {cw.objetivo && cw.objetivo.consenso != null && (
               <div>
-                <div style={{ fontSize: 11, color: C.tintaSuave }}>Precio objetivo (consenso)</div>
+                <div style={{ fontSize: 11, color: C.tintaSuave }}>{T("Precio objetivo (consenso)")}</div>
                 <div style={{ fontFamily: fontData, fontSize: 18, fontWeight: 700 }}>{fmt.moneda(cw.objetivo.consenso, actual.moneda)}</div>
                 {cw.objetivo.alto != null && cw.objetivo.bajo != null && (
-                  <div style={{ fontSize: 11, color: C.tintaSuave }}>rango {fmt.num(cw.objetivo.bajo)} – {fmt.num(cw.objetivo.alto)}</div>
+                  <div style={{ fontSize: 11, color: C.tintaSuave }}>{T("rango")} {fmt.num(cw.objetivo.bajo)} – {fmt.num(cw.objetivo.alto)}</div>
                 )}
               </div>
             )}
             {cw.potencial != null && (
               <div>
-                <div style={{ fontSize: 11, color: C.tintaSuave }}>Potencial según analistas</div>
+                <div style={{ fontSize: 11, color: C.tintaSuave }}>{T("Potencial según analistas")}</div>
                 <div style={{ fontFamily: fontData, fontSize: 18, fontWeight: 700, color: cw.potencial > 0 ? C.verde : C.rojo }}>{(cw.potencial >= 0 ? "+" : "") + fmt.pct(cw.potencial, 0)}</div>
               </div>
             )}
             {cw.recomendacion && (
               <div>
-                <div style={{ fontSize: 11, color: C.tintaSuave }}>Recomendación</div>
+                <div style={{ fontSize: 11, color: C.tintaSuave }}>{T("Recomendación")}</div>
                 <div style={{ fontFamily: fontData, fontSize: 16, fontWeight: 700 }}>{cw.recomendacion.resumen}</div>
                 {cw.recomendacion.desglose ? <div style={{ fontSize: 11, color: C.tintaSuave }}>{cw.recomendacion.desglose}</div> : null}
               </div>
             )}
             {cw.forward && cw.forward.perFwd != null && (
               <div>
-                <div style={{ fontSize: 11, color: C.tintaSuave }}>PER futuro ({cw.forward.anio})</div>
+                <div style={{ fontSize: 11, color: C.tintaSuave }}>{T("PER futuro (")}{cw.forward.anio})</div>
                 <div style={{ fontFamily: fontData, fontSize: 18, fontWeight: 700 }}>{fmt.num(cw.forward.perFwd, 1)}</div>
                 <div style={{ fontSize: 11, color: C.tintaSuave }}>
                   {cw.forward.crecEsperado != null ? "crec. esperado " + (cw.forward.crecEsperado >= 0 ? "+" : "") + fmt.pct(cw.forward.crecEsperado, 0) : ""}
@@ -4732,12 +4787,12 @@ function PanelConsenso({ actual, onConsultar, consultando }) {
             )}
           </div>
           <div style={{ fontSize: 11, color: C.tintaSuave, marginTop: 8 }}>
-            Consultado el {new Date(cw.fecha).toLocaleDateString("es-ES")}. El consenso es opinión de terceros y suele llegar tarde a los giros — Delfos no lo mezcla en tus notas: úsalo como contraste con la proyección del método y con tu juicio.
+           {T("Consultado el")} {new Date(cw.fecha).toLocaleDateString(LOCALE)}{T(". El consenso es opinión de terceros y suele llegar tarde a los giros — Delfos no lo mezcla en tus notas: úsalo como contraste con la proyección del método y con tu juicio.")}
           </div>
         </div>
       ) : (
         <p style={{ fontSize: 12, color: C.tintaSuave, margin: "8px 0 0", lineHeight: 1.5 }}>
-          Precio objetivo medio con su rango, recomendación agregada (comprar / mantener / vender) y PER-PEG sobre el beneficio esperado del próximo ejercicio. Dos o tres consultas a FMP; disponible para tickers de EE. UU.
+         {T("Precio objetivo medio con su rango, recomendación agregada (comprar / mantener / vender) y PER-PEG sobre el beneficio esperado del próximo ejercicio. Dos o tres consultas a FMP; disponible para tickers de EE. UU.")}
         </p>
       )}
     </div>
@@ -4843,11 +4898,11 @@ function CajaPasos({ setAviso, encendido }) {
   return (
     <div style={{ background: C.papel, border: "1px solid " + C.linea, borderRadius: 6, padding: "10px 14px", marginBottom: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 6 }}>
-        <b style={{ fontFamily: fontData, fontSize: 11, letterSpacing: 1, color: C.tintaSuave }}>QUÉ HA PASADO</b>
+        <b style={{ fontFamily: fontData, fontSize: 11, letterSpacing: 1, color: C.tintaSuave }}>{T("QUÉ HA PASADO")}</b>
         <Boton pequeno secundario onClick={function () {
-          try { navigator.clipboard.writeText(pasos.join(String.fromCharCode(10))); setAviso("Copiado"); }
-          catch (e) { setAviso("No se ha podido copiar"); }
-        }}>Copiar</Boton>
+          try { navigator.clipboard.writeText(pasos.join(String.fromCharCode(10))); setAviso(T("Copiado")); }
+          catch (e) { setAviso(T("No se ha podido copiar")); }
+        }}>{T("Copiar")}</Boton>
       </div>
       <pre style={{ fontFamily: fontData, fontSize: 11, lineHeight: 1.6, margin: 0, whiteSpace: "pre-wrap", color: C.tinta }}>{pasos.join(String.fromCharCode(10))}</pre>
     </div>
@@ -5101,7 +5156,7 @@ function App() {
     const todo = { roicProxy, posiciones, ventas, dividendos, watchlist, analisis, briefing, briefingFecha, radar, historial, vivero, lideres, diagnostico, cadena };
 
     const ok = almacen.guardar(todo);
-    if (!ok) setAviso("No se han podido guardar los datos en este navegador");
+    if (!ok) setAviso(T("No se han podido guardar los datos en este navegador"));
 
     if (!miradoElServidor) return;
 
@@ -5211,8 +5266,8 @@ function App() {
           <h1 style={{ fontFamily: fontDisplay, fontSize: 26, margin: 0, fontWeight: 600, display: "flex", alignItems: "center", gap: 11 }}>
             <Marca medida={30} />
             <span>
-              Delfos 2000
-              <span style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, marginLeft: 12, letterSpacing: 1 }}>ANÁLISIS VALUE DIARIO</span>
+             {T("Delfos 2000")}
+              <span style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, marginLeft: 12, letterSpacing: 1 }}>{T("ANÁLISIS VALUE DIARIO")}</span>
             </span>
           </h1>
           <span style={{ fontFamily: fontData, fontSize: 12, color: C.tintaSuave, display: "flex", alignItems: "center", gap: 14 }}>
@@ -5233,13 +5288,22 @@ function App() {
                 )}
               </span>
             )}
-            {new Date().toLocaleDateString("es-ES", { day: "2-digit", month: "short", year: "numeric" })}
+            {new Date().toLocaleDateString(LOCALE, { day: "2-digit", month: "short", year: "numeric" })}
+            <select value={IDIOMA} onChange={(e) => cambiarIdioma(e.target.value)}
+              title={T("Idioma de la aplicación")}
+              style={{
+                fontFamily: fontData, fontSize: 10, letterSpacing: 1, padding: "1px 4px",
+                border: "1px solid " + C.linea, borderRadius: 3, background: "transparent",
+                color: C.tintaSuave, cursor: "pointer",
+              }}>
+              {IDIOMAS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+            </select>
             {/* El panel de accesos, a mano. Existía desde el principio pero no
                 lo enlazaba nada: había que saberse la dirección. */}
             {esAdmin && (
-              <a href="/admin" style={{ color: C.tintaSuave, textDecoration: "none", letterSpacing: 1 }}>ACCESOS</a>
+              <a href="/admin" style={{ color: C.tintaSuave, textDecoration: "none", letterSpacing: 1 }}>{T("ACCESOS")}</a>
             )}
-            <a href="/api/logout" style={{ color: C.tintaSuave, textDecoration: "none", letterSpacing: 1 }}>SALIR</a>
+            <a href="/api/logout" style={{ color: C.tintaSuave, textDecoration: "none", letterSpacing: 1 }}>{T("SALIR")}</a>
           </span>
         </div>
         <nav style={{ display: "flex", gap: 4, marginTop: 14 }}>
@@ -5273,8 +5337,8 @@ function App() {
           medias de escribir algo no quiere que le quiten la página de debajo. */}
       {versionVieja && (
         <div style={{ background: C.latonClaro, borderBottom: "1.5px solid " + C.laton, padding: "10px 20px", fontSize: 13, display: "flex", gap: 12, alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
-          <span>Hay una versión más nueva publicada. Esta pestaña sigue con la anterior.</span>
-          <Boton pequeno onClick={() => location.reload()}>Recargar</Boton>
+          <span>{T("Hay una versión más nueva publicada. Esta pestaña sigue con la anterior.")}</span>
+          <Boton pequeno onClick={() => location.reload()}>{T("Recargar")}</Boton>
         </div>
       )}
 
@@ -5324,7 +5388,7 @@ function App() {
       </main>
 
       <footer style={{ borderTop: `1px solid ${C.linea}`, padding: "14px 20px", maxWidth: 1080, margin: "0 auto", fontSize: 11, color: C.tintaSuave, fontFamily: fontData }}>
-        Herramienta de análisis personal. No constituye asesoramiento financiero. Metodología: Lynch (múltiplos ajustados al crecimiento), Buffett y Munger (calidad del negocio) y Graham (solvencia). Tus datos se guardan en tu cuenta del servidor de Delfos.
+       {T("Herramienta de análisis personal. No constituye asesoramiento financiero. Metodología: Lynch (múltiplos ajustados al crecimiento), Buffett y Munger (calidad del negocio) y Graham (solvencia). Tus datos se guardan en tu cuenta del servidor de Delfos.")}
       </footer>
     </div>
   );
@@ -5349,9 +5413,9 @@ function Briefing({ anthropicKey, posiciones, watchlist, analisis, briefing, bri
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 18 }}>
         <div>
-          <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: 0 }}>Briefing matinal</h2>
+          <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: 0 }}>{T("Briefing matinal")}</h2>
           <p style={{ fontSize: 13, color: C.tintaSuave, margin: "4px 0 0" }}>
-            Noticias, geopolítica, regulación y tendencias cruzadas con tu universo de inversión ({posiciones.length} posiciones, {watchlist.length} en seguimiento).
+           {T("Noticias, geopolítica, regulación y tendencias cruzadas con tu universo de inversión (")}{posiciones.length} {T("posiciones,")} {watchlist.length} {T("en seguimiento).")}
           </p>
         </div>
         <Boton onClick={generar} deshabilitado={generando}>
@@ -5361,15 +5425,15 @@ function Briefing({ anthropicKey, posiciones, watchlist, analisis, briefing, bri
       {briefing ? (
         <div style={{ background: C.blanco, border: `1px solid ${C.linea}`, borderRadius: 6, padding: "20px 24px" }}>
           <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, marginBottom: 8 }}>
-            {esDeHoy ? "EDICIÓN DE HOY" : "ÚLTIMA EDICIÓN"} · {briefingFecha ? new Date(briefingFecha).toLocaleString("es-ES") : ""}
+            {esDeHoy ? "EDICIÓN DE HOY" : "ÚLTIMA EDICIÓN"} · {briefingFecha ? new Date(briefingFecha).toLocaleString(LOCALE) : ""}
           </div>
           <Markdown texto={briefing} />
         </div>
       ) : (
         <div style={{ background: C.blanco, border: `1px dashed ${C.linea}`, borderRadius: 6, padding: 40, textAlign: "center" }}>
-          <p style={{ fontFamily: fontDisplay, fontSize: 17, margin: "0 0 8px" }}>Aún no hay briefing</p>
+          <p style={{ fontFamily: fontDisplay, fontSize: 17, margin: "0 0 8px" }}>{T("Aún no hay briefing")}</p>
           <p style={{ fontSize: 13, color: C.tintaSuave, margin: 0 }}>
-            Pulsa «Generar briefing de hoy» para que analice las noticias de las últimas horas.
+           {T("Pulsa «Generar briefing de hoy» para que analice las noticias de las últimas horas.")}
             {posiciones.length === 0 && watchlist.length === 0 && " Añade empresas en Análisis o Cartera para un briefing a tu medida."}
           </p>
         </div>
@@ -5447,7 +5511,7 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
 
   const calcularTendencia = async () => {
     if (!actual || calculandoTnd) return;
-    if (actual.fuente === "roic" ? !roicKey : !apiKey) { setAviso("Falta la clave de datos correspondiente en Ajustes"); irAAjustes(); return; }
+    if (actual.fuente === "roic" ? !roicKey : !apiKey) { setAviso(T("Falta la clave de datos correspondiente en Ajustes")); irAAjustes(); return; }
     setCalculandoTnd(true);
     try {
       const tnd = actual.fuente === "roic"
@@ -5479,8 +5543,8 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
 
   const consultarConsenso = async () => {
     if (!actual || consultandoWS) return;
-    if (actual.fuente === "roic") { setAviso("El consenso de analistas solo está disponible vía FMP (tickers de EE. UU.)"); return; }
-    if (!apiKey) { setAviso("Necesitas la clave de FMP en Ajustes"); irAAjustes(); return; }
+    if (actual.fuente === "roic") { setAviso(T("El consenso de analistas solo está disponible vía FMP (tickers de EE. UU.)")); return; }
+    if (!apiKey) { setAviso(T("Necesitas la clave de FMP en Ajustes")); irAAjustes(); return; }
     setConsultandoWS(true);
     try {
       const cw = await consensoWallStreet(actual.ticker, apiKey, actual.precio, actual.epsTTM);
@@ -5497,7 +5561,7 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
     const objetivo = typeof simboloExterno === "string" ? simboloExterno : ticker;
     apuntar("pulsado analizar: " + JSON.stringify(objetivo));
     if (!objetivo.trim()) { apuntar("se para: no hay ticker"); return; }
-    if (!apiKey && !roicKey) { apuntar("se para: no hay ninguna clave de datos"); setAviso("Guarda al menos una clave de datos (FMP o ROIC.ai) en Ajustes"); irAAjustes(); return; }
+    if (!apiKey && !roicKey) { apuntar("se para: no hay ninguna clave de datos"); setAviso(T("Guarda al menos una clave de datos (FMP o ROIC.ai) en Ajustes")); irAAjustes(); return; }
     setCargando(true);
     try {
       let a = null;
@@ -5537,7 +5601,7 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
       setAnalisis({ ...analisis, [a.ticker]: a });
       setTicker("");
       setFallo(null);
-      apuntar("guardado " + a.ticker + ", ficha de las " + new Date(a.fecha).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }));
+      apuntar("guardado " + a.ticker + ", ficha de las " + new Date(a.fecha).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }));
     } catch (e) {
       apuntar("NO se ha podido: " + (e && e.message ? e.message : "sin mensaje"));
       setAviso(e.message);
@@ -5566,18 +5630,18 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
 
   return (
     <div>
-      <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: "0 0 4px" }}>Análisis de empresa</h2>
+      <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: "0 0 4px" }}>{T("Análisis de empresa")}</h2>
       <p style={{ fontSize: 13, color: C.tintaSuave, margin: "0 0 16px" }}>
-        Aplica el filtro Lynch —múltiplos máximos según crecimiento— y la proyección de rentabilidad esperada a 5 años.
+       {T("Aplica el filtro Lynch —múltiplos máximos según crecimiento— y la proyección de rentabilidad esperada a 5 años.")}
       </p>
       <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
-        <Campo valor={ticker} onChange={setTicker} placeholder="Ticker (AAPL, IP.MI, ASML…)" onEnter={analizar} ancho={220} />
+        <Campo valor={ticker} onChange={setTicker} placeholder={T("Ticker (AAPL, IP.MI, ASML…)")} onEnter={analizar} ancho={220} />
         <Boton onClick={analizar} deshabilitado={cargando}>{cargando ? "Consultando…" : "Analizar"}</Boton>
       </div>
 
       {Object.keys(analisis).length > 0 && !actual && (
         <div style={{ marginBottom: 20 }}>
-          <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, marginBottom: 6 }}>ANÁLISIS RECIENTES</div>
+          <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, marginBottom: 6 }}>{T("ANÁLISIS RECIENTES")}</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {Object.values(analisis).slice(-12).reverse().map((a) => (
               <button key={a.ticker} onClick={() => setActual(a)} style={{ background: C.blanco, border: `1px solid ${C.linea}`, borderRadius: 4, padding: "5px 10px", fontFamily: fontData, fontSize: 12, cursor: "pointer", color: C.tinta }}>
@@ -5592,7 +5656,7 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
 
       {fallo && (
         <div style={{ background: C.rojoClaro, border: "1px solid " + C.rojo, borderRadius: 6, padding: "10px 14px", marginBottom: 16, fontSize: 13, color: C.tinta }}>
-          <b>No se ha podido:</b> {fallo}
+          <b>{T("No se ha podido:")}</b> {fallo}
         </div>
       )}
 
@@ -5608,13 +5672,13 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
                     cuando se hizo la ficha. */}
                 {hoy && hoy.pct != null && (
                   <span style={{ fontFamily: fontData, fontSize: 14, fontWeight: 700, marginLeft: 10, color: hoy.pct >= 0 ? C.verde : C.rojo }}>
-                    {hoy.pct >= 0 ? "+" : ""}{fmt.num(hoy.pct, 2)}% hoy
+                    {hoy.pct >= 0 ? "+" : ""}{fmt.num(hoy.pct, 2)}{T("% hoy")}
                   </span>
                 )}
               </h3>
               <div style={{ fontFamily: fontData, fontSize: 12, color: C.tintaSuave, marginTop: 4 }}>
                 {actual.ticker} · {actual.sector} · {actual.industria} · {actual.pais}{actual.fuente === "roic" ? " · datos: ROIC.ai" : ""}
-                {" · ficha del " + new Date(actual.fecha).toLocaleDateString("es-ES") + " " + new Date(actual.fecha).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}
+                {" · ficha del " + new Date(actual.fecha).toLocaleDateString(LOCALE) + " " + new Date(actual.fecha).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })}
                 {/* Y cuánto hace, que es lo que de verdad se quiere saber. En
                     rojo pasado el mes: a partir de ahí han salido resultados
                     nuevos y el precio se ha movido. */}
@@ -5631,10 +5695,10 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
                     lado del nombre se leería como si fuera de hoy. */}
                 {hoy && hoy.precio != null && actual.precio && Math.abs(hoy.precio / actual.precio - 1) > 0.001 && (
                   <span style={{ fontSize: 13, fontWeight: 400, color: C.tintaSuave, marginLeft: 10 }}>
-                    ahora {fmt.moneda(hoy.precio, actual.moneda)}
+                   {T("ahora")} {fmt.moneda(hoy.precio, actual.moneda)}
                   </span>
                 )}
-                <span style={{ fontSize: 12, fontWeight: 400, color: C.tintaSuave, marginLeft: 10 }}>Rango 52s: {actual.rango52}</span>
+                <span style={{ fontSize: 12, fontWeight: 400, color: C.tintaSuave, marginLeft: 10 }}>{T("Rango 52s:")} {actual.rango52}</span>
               </div>
             </div>
             <div style={{ textAlign: "right" }}>
@@ -5652,14 +5716,14 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
 
           {actual.ciclo && (
             <div style={{ marginTop: 14, background: C.latonClaro, border: "1.5px solid " + C.laton, borderRadius: 6, padding: "10px 14px", fontSize: 12, lineHeight: 1.55 }}>
-              <b style={{ fontFamily: fontData, letterSpacing: 1 }}>⚠ EMPRESA CÍCLICA</b> ({actual.ciclo.motivo}
+              <b style={{ fontFamily: fontData, letterSpacing: 1 }}>{T("⚠ EMPRESA CÍCLICA")}</b> ({actual.ciclo.motivo}
               {actual.ciclo.perdidas > 0 ? "; " + actual.ciclo.perdidas + " de los últimos " + actual.ciclo.n + " ejercicios en pérdidas" : ""}).
               {actual.ciclo.sobreciclo != null && actual.ciclo.sobreciclo >= 1.6 ? (
-                <span> Su beneficio actual es <b>{fmt.num(actual.ciclo.sobreciclo, 1)}×</b> su media histórica: <b>posible pico de ciclo</b> — el PER bajo engaña. Sobre el beneficio medio, el PER real sería ≈ <b>{fmt.num(actual.ciclo.perNormalizado, 0)}</b>.</span>
+                <span> {T("Su beneficio actual es")} <b>{fmt.num(actual.ciclo.sobreciclo, 1)}×</b> {T("su media histórica:")} <b>{T("posible pico de ciclo")}</b> {T("— el PER bajo engaña. Sobre el beneficio medio, el PER real sería ≈")} <b>{fmt.num(actual.ciclo.perNormalizado, 0)}</b>.</span>
               ) : actual.ciclo.sobreciclo != null && actual.ciclo.sobreciclo <= 0.6 ? (
-                <span> Su beneficio actual está muy por debajo de su media histórica: <b>posible valle de ciclo</b> — los múltiplos altos engañan, y aquí es donde el value investor mira dos veces.</span>
+                <span> {T("Su beneficio actual está muy por debajo de su media histórica:")} <b>{T("posible valle de ciclo")}</b> {T("— los múltiplos altos engañan, y aquí es donde el value investor mira dos veces.")}</span>
               ) : (
-                <span> En cíclicas, juzga el momento del ciclo y el beneficio medio de varios años, no solo los múltiplos de hoy.</span>
+                <span> {T("En cíclicas, juzga el momento del ciclo y el beneficio medio de varios años, no solo los múltiplos de hoy.")}</span>
               )}
             </div>
           )}
@@ -5671,7 +5735,7 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
 
           {actual.limitaciones && actual.limitaciones.length > 0 && (
             <div style={{ marginTop: 12, background: C.latonClaro, border: "1px solid " + C.laton, borderRadius: 4, padding: "8px 12px", fontSize: 12, color: C.tinta }}>
-              No disponible con la fuente de datos actual: {actual.limitaciones.join("; ")}. El resto de la ficha es válido.
+             {T("No disponible con la fuente de datos actual:")} {actual.limitaciones.join("; ")}{T(". El resto de la ficha es válido.")}
             </div>
           )}
 
@@ -5697,8 +5761,8 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
             }}>
               {enSeguimiento ? "✓ En seguimiento — quitar" : "+ Añadir a seguimiento"}
             </Boton>
-            <Boton pequeno secundario onClick={() => generarInformePDF(actual)}>Imprimir / PDF</Boton>
-            <Boton pequeno secundario onClick={() => setActual(null)}>Cerrar ficha</Boton>
+            <Boton pequeno secundario onClick={() => generarInformePDF(actual)}>{T("Imprimir / PDF")}</Boton>
+            <Boton pequeno secundario onClick={() => setActual(null)}>{T("Cerrar ficha")}</Boton>
           </div>
         </div>
       )}
@@ -6013,7 +6077,7 @@ function LineaDelResultado({ linea, moneda }) {
 	// que enseñar, y dos rótulos iguales se leen como un error.
 	const hayExtremos = techo.punto.resultado !== suelo.punto.resultado;
 	const diaCorto = function (ms) {
-		return new Date(ms).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+		return new Date(ms).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
 	};
 	const cifra = function (x) {
 		return (x.resultado >= 0 ? "+" : "") + fmt.num(x.resultado) + " (" + fmt.pct(x.resultado / x.puesto) + ")";
@@ -6035,15 +6099,15 @@ function LineaDelResultado({ linea, moneda }) {
 	const rotulo = function (ms) {
 		const f = new Date(ms);
 		return corto
-			? f.toLocaleDateString("es-ES", { day: "numeric", month: "short" })
-			: f.toLocaleDateString("es-ES", { month: "short", year: "2-digit" });
+			? f.toLocaleDateString(LOCALE, { day: "numeric", month: "short" })
+			: f.toLocaleDateString(LOCALE, { month: "short", year: "2-digit" });
 	};
 
 	return (
 		<div style={{ borderTop: "1px dotted " + C.linea, padding: "16px 12px 14px" }}>
 			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8, marginBottom: 6 }}>
 				<span style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, letterSpacing: 1 }}>
-					CÓMO VA LA CARTERA
+				{T("CÓMO VA LA CARTERA")}
 				</span>
 				<span style={{ fontFamily: fontData, fontWeight: 700, fontSize: 16, color: gana ? C.verde : C.rojo }}>
 					{gana ? "+" : ""}{fmt.num(ultimo.resultado)}
@@ -6134,7 +6198,7 @@ function LineaDelResultado({ linea, moneda }) {
 			</div>
 			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap", fontSize: 11, color: C.tintaSuave, marginTop: 2 }}>
 				{rotuloExtremo("máximo", techo)}
-				<span>la línea roja es lo que pagaste · con las acciones que tienes hoy{moneda ? " · en " + moneda : ""}</span>
+				<span>{T("la línea roja es lo que pagaste · con las acciones que tienes hoy")}{moneda ? " · en " + moneda : ""}</span>
 				{rotuloExtremo("mínimo", suelo)}
 			</div>
 		</div>
@@ -6167,7 +6231,7 @@ function MovimientosDelBroker({ ventas, dividendos, hayBroker }) {
 		const m = s.match(/^(\d{4})(\d{2})(\d{2})/);
 		if (m) return m[3] + "/" + m[2] + "/" + m[1];
 		const f = s ? new Date(s) : null;
-		return f && !isNaN(f.getTime()) ? f.toLocaleDateString("es-ES") : null;
+		return f && !isNaN(f.getTime()) ? f.toLocaleDateString(LOCALE) : null;
 	};
 	const periodoDe = function (x) {
 		const a = comoDia(x && x.desde);
@@ -6235,18 +6299,18 @@ function MovimientosDelBroker({ ventas, dividendos, hayBroker }) {
 		<div>
 			{listaV.length > 0 && (
 				<div style={caja}>
-					<h3 style={titulo}>Lo que has vendido</h3>
+					<h3 style={titulo}>{T("Lo que has vendido")}</h3>
 					<p style={nota}>
-						El resultado lo calcula IBKR por orden de llegada (FIFO){periodoDe(ventas) ? " · " + periodoDe(ventas) : ""}
+					{T("El resultado lo calcula IBKR por orden de llegada (FIFO)")}{periodoDe(ventas) ? " · " + periodoDe(ventas) : ""}
 					</p>
 					<table style={tabla}>
 						<thead>
 							<tr>
-								<th style={{ ...cabecera, textAlign: "left" }}>EMPRESA</th>
-								<th style={{ ...cabecera, textAlign: "left" }}>CUÁNDO</th>
-								<th style={cabecera}>ACCIONES</th>
-								<th style={cabecera}>PRECIO</th>
-								<th style={cabecera}>RESULTADO</th>
+								<th style={{ ...cabecera, textAlign: "left" }}>{T("EMPRESA")}</th>
+								<th style={{ ...cabecera, textAlign: "left" }}>{T("CUÁNDO")}</th>
+								<th style={cabecera}>{T("ACCIONES")}</th>
+								<th style={cabecera}>{T("PRECIO")}</th>
+								<th style={cabecera}>{T("RESULTADO")}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -6266,7 +6330,7 @@ function MovimientosDelBroker({ ventas, dividendos, hayBroker }) {
 						</tbody>
 						<tfoot>
 							<tr style={{ fontFamily: fontData, fontWeight: 700 }}>
-								<td colSpan={4} style={{ ...celda, textAlign: "left", borderTop: `2px solid ${C.tinta}` }}>REALIZADO</td>
+								<td colSpan={4} style={{ ...celda, textAlign: "left", borderTop: `2px solid ${C.tinta}` }}>{T("REALIZADO")}</td>
 								<td style={{ ...celda, borderTop: `2px solid ${C.tinta}`, color: totalV.total == null ? C.tintaSuave : totalV.total >= 0 ? C.verde : C.rojo }}>
 									{totalV.total == null ? "en " + totalV.monedas.join(" y ") : cifra(totalV.total, totalV.moneda)}
 								</td>
@@ -6278,18 +6342,18 @@ function MovimientosDelBroker({ ventas, dividendos, hayBroker }) {
 
 			{listaD.length > 0 && (
 				<div style={caja}>
-					<h3 style={titulo}>Dividendos cobrados</h3>
+					<h3 style={titulo}>{T("Dividendos cobrados")}</h3>
 					<p style={nota}>
-						No están en la línea del resultado, que compara precio contra precio: el resultado de verdad es más alto en esto{periodoDe(dividendos) ? " · " + periodoDe(dividendos) : ""}
+					{T("No están en la línea del resultado, que compara precio contra precio: el resultado de verdad es más alto en esto")}{periodoDe(dividendos) ? " · " + periodoDe(dividendos) : ""}
 					</p>
 					<table style={tabla}>
 						<thead>
 							<tr>
-								<th style={{ ...cabecera, textAlign: "left" }}>EMPRESA</th>
-								<th style={cabecera}>PAGOS</th>
-								<th style={cabecera}>BRUTO</th>
-								<th style={cabecera}>RETENCIÓN</th>
-								<th style={cabecera}>NETO</th>
+								<th style={{ ...cabecera, textAlign: "left" }}>{T("EMPRESA")}</th>
+								<th style={cabecera}>{T("PAGOS")}</th>
+								<th style={cabecera}>{T("BRUTO")}</th>
+								<th style={cabecera}>{T("RETENCIÓN")}</th>
+								<th style={cabecera}>{T("NETO")}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -6307,7 +6371,7 @@ function MovimientosDelBroker({ ventas, dividendos, hayBroker }) {
 						</tbody>
 						<tfoot>
 							<tr style={{ fontFamily: fontData, fontWeight: 700 }}>
-								<td colSpan={4} style={{ ...celda, textAlign: "left", borderTop: `2px solid ${C.tinta}` }}>COBRADO</td>
+								<td colSpan={4} style={{ ...celda, textAlign: "left", borderTop: `2px solid ${C.tinta}` }}>{T("COBRADO")}</td>
 								<td style={{ ...celda, borderTop: `2px solid ${C.tinta}`, color: C.verde }}>
 									{totalD.total == null ? "en " + totalD.monedas.join(" y ") : cifra(totalD.total, totalD.moneda)}
 								</td>
@@ -6327,19 +6391,19 @@ function MovimientosDelBroker({ ventas, dividendos, hayBroker }) {
 			  */}
 			{listaV.length === 0 && listaD.length === 0 && (
 				<div style={{ ...caja, borderStyle: "dashed" }}>
-					<h3 style={titulo}>Ventas y dividendos</h3>
+					<h3 style={titulo}>{T("Ventas y dividendos")}</h3>
 					{llegaronLasDos ? (
 						<p style={{ fontSize: 12, color: C.tintaSuave, margin: 0 }}>
-							El informe de IBKR cubre {periodoDe(ventas || dividendos) || "el periodo pedido"} y trae las dos secciones: en ese periodo no has vendido nada ni has cobrado ningún dividendo.
-							{" "}Si esperabas ver algo, es de antes de esa fecha: alarga el periodo de la consulta Flex.
+						{T("El informe de IBKR cubre")} {periodoDe(ventas || dividendos) || "el periodo pedido"} {T("y trae las dos secciones: en ese periodo no has vendido nada ni has cobrado ningún dividendo.")}
+							{" "}{T("Si esperabas ver algo, es de antes de esa fecha: alarga el periodo de la consulta Flex.")}
 						</p>
 					) : (
 						<p style={{ fontSize: 12, color: C.tintaSuave, margin: 0 }}>
-							Delfos todavía no tiene ninguna{periodoDe(ventas || dividendos) ? "; la última importación cubre " + periodoDe(ventas || dividendos) : ""}.
-							{" "}Si has vendido o cobrado algo en ese periodo, lo que falta está en la consulta Flex de IBKR: {faltan.length === 1 ? "la sección " : "las secciones "}
+						{T("Delfos todavía no tiene ninguna")}{periodoDe(ventas || dividendos) ? "; la última importación cubre " + periodoDe(ventas || dividendos) : ""}.
+							{" "}{T("Si has vendido o cobrado algo en ese periodo, lo que falta está en la consulta Flex de IBKR:")} {faltan.length === 1 ? "la sección " : "las secciones "}
 							{faltan.map(function (n, i) { return <React.Fragment key={n}>{i > 0 ? " y " : ""}<strong>{n}</strong></React.Fragment>; })}
-							, y un periodo más largo que el último día hábil.
-							{" "}Con <strong>Account Information</strong> marcada, además, Delfos sabrá cómo se llama la moneda de tu cuenta en vez de decir «la moneda base».
+						{T(", y un periodo más largo que el último día hábil.")}
+							{" "}{T("Con")} <strong>{T("Account Information")}</strong> {T("marcada, además, Delfos sabrá cómo se llama la moneda de tu cuenta en vez de decir «la moneda base».")}
 						</p>
 					)}
 				</div>
@@ -6360,7 +6424,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
     const t = nuevo.ticker.trim().toUpperCase();
     const acc = parseFloat(nuevo.acciones);
     const pre = parseFloat(nuevo.precio);
-    if (!t || !acc || !pre || acc <= 0 || pre <= 0) { setAviso("Completa ticker, número de acciones y precio de compra"); return; }
+    if (!t || !acc || !pre || acc <= 0 || pre <= 0) { setAviso(T("Completa ticker, número de acciones y precio de compra")); return; }
     const existente = posiciones.find((p) => p.ticker === t);
     if (existente) {
       const totalAcc = existente.acciones + acc;
@@ -6400,7 +6464,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
 
       const suyas = d.posiciones || [];
       if (!suyas.length) {
-        setAviso("IBKR no ha devuelto ninguna posición en acciones.");
+        setAviso(T("IBKR no ha devuelto ninguna posición en acciones."));
         setTrayendo(false);
         return;
       }
@@ -6495,7 +6559,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
         const m = s.match(/^(\d{4})(\d{2})(\d{2})/);
         if (m) return m[3] + "/" + m[2] + "/" + m[1];
         const f = s ? new Date(s) : null;
-        return f && !isNaN(f) ? f.toLocaleDateString("es-ES") : null;
+        return f && !isNaN(f) ? f.toLocaleDateString(LOCALE) : null;
       })(d.hasta);
 
       /*
@@ -6536,7 +6600,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
   };
 
   const actualizarPrecios = async () => {
-    if (!apiKey) { setAviso("Guarda tu clave de FMP en Ajustes para actualizar precios"); return; }
+    if (!apiKey) { setAviso(T("Guarda tu clave de FMP en Ajustes para actualizar precios")); return; }
     if (!posiciones.length) return;
     setActualizando(true);
     try {
@@ -6655,7 +6719,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
 
   /* Día y mes, que es lo que cabe debajo de un gráfico de 150 píxeles. */
   const dia = function (ms) {
-    return ms ? new Date(ms).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : "—";
+    return ms ? new Date(ms).toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) : "—";
   };
 
   /*
@@ -6787,8 +6851,8 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
 
   return (
     <div>
-      <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: "0 0 4px" }}>Cartera</h2>
-      <p style={{ fontSize: 13, color: C.tintaSuave, margin: "0 0 16px" }}>Registra tus compras; las compras repetidas del mismo ticker promedian el precio.</p>
+      <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: "0 0 4px" }}>{T("Cartera")}</h2>
+      <p style={{ fontSize: 13, color: C.tintaSuave, margin: "0 0 16px" }}>{T("Registra tus compras; las compras repetidas del mismo ticker promedian el precio.")}</p>
 
       {/* Dónde se conecta la cuenta, justo encima del botón que la necesita.
           Antes la cuenta era una sola y vivía en las variables del servidor, así
@@ -6796,10 +6860,10 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
       <MiBroker setAviso={setAviso} />
 
       <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap", alignItems: "center" }}>
-        <Campo valor={nuevo.ticker} onChange={(v) => setNuevo({ ...nuevo, ticker: v })} placeholder="Ticker" ancho={110} />
-        <Campo valor={nuevo.acciones} onChange={(v) => setNuevo({ ...nuevo, acciones: v })} placeholder="Nº acciones" tipo="number" ancho={110} />
-        <Campo valor={nuevo.precio} onChange={(v) => setNuevo({ ...nuevo, precio: v })} placeholder="Precio compra" tipo="number" ancho={120} onEnter={anadir} />
-        <Boton onClick={anadir}>Registrar compra</Boton>
+        <Campo valor={nuevo.ticker} onChange={(v) => setNuevo({ ...nuevo, ticker: v })} placeholder={T("Ticker")} ancho={110} />
+        <Campo valor={nuevo.acciones} onChange={(v) => setNuevo({ ...nuevo, acciones: v })} placeholder={T("Nº acciones")} tipo="number" ancho={110} />
+        <Campo valor={nuevo.precio} onChange={(v) => setNuevo({ ...nuevo, precio: v })} placeholder={T("Precio compra")} tipo="number" ancho={120} onEnter={anadir} />
+        <Boton onClick={anadir}>{T("Registrar compra")}</Boton>
         {posiciones.length > 0 && (
           <Boton secundario onClick={actualizarPrecios} deshabilitado={actualizando}>
             {actualizando ? "Actualizando…" : "Actualizar precios"}
@@ -6816,12 +6880,12 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
                 <tr style={{ borderBottom: `2px solid ${C.tinta}`, fontFamily: fontData, fontSize: 11, color: C.tintaSuave }}>
-                  <Th id="ticker" orden={ordenCar} alternar={alternarCar} alineado="left">TICKER</Th>
-                  <Th id="acciones" orden={ordenCar} alternar={alternarCar}>ACCIONES</Th>
-                  <Th id="medio" orden={ordenCar} alternar={alternarCar}>P. MEDIO</Th>
-                  <Th id="actual" orden={ordenCar} alternar={alternarCar}>P. ACTUAL</Th>
-                  <Th id="valor" orden={ordenCar} alternar={alternarCar}>VALOR</Th>
-                  <Th id="res" orden={ordenCar} alternar={alternarCar}>RESULTADO</Th>
+                  <Th id="ticker" orden={ordenCar} alternar={alternarCar} alineado="left">{T("TICKER")}</Th>
+                  <Th id="acciones" orden={ordenCar} alternar={alternarCar}>{T("ACCIONES")}</Th>
+                  <Th id="medio" orden={ordenCar} alternar={alternarCar}>{T("P. MEDIO")}</Th>
+                  <Th id="actual" orden={ordenCar} alternar={alternarCar}>{T("P. ACTUAL")}</Th>
+                  <Th id="valor" orden={ordenCar} alternar={alternarCar}>{T("VALOR")}</Th>
+                  <Th id="res" orden={ordenCar} alternar={alternarCar}>{T("RESULTADO")}</Th>
                   <th style={{ padding: "10px 12px" }}></th>
                 </tr>
               </thead>
@@ -6862,7 +6926,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                               const esHoy = i === todos.length - 1;
                               return (
                                 <span key={i}
-                                  title={(d.enCurso ? "hoy, en curso" : new Date(d.cuando).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "short" })) + ": " + (d.pct >= 0 ? "+" : "") + fmt.num(d.pct, 2) + "%" + (d.de != null && d.a != null ? " · de " + fmt.num(d.de) + " a " + fmt.num(d.a) : "")}
+                                  title={(d.enCurso ? "hoy, en curso" : new Date(d.cuando).toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "short" })) + ": " + (d.pct >= 0 ? "+" : "") + fmt.num(d.pct, 2) + "%" + (d.de != null && d.a != null ? " · de " + fmt.num(d.de) + " a " + fmt.num(d.a) : "")}
                                   style={{ color: d.pct >= 0 ? C.verde : C.rojo, marginLeft: i ? 6 : 0, fontWeight: esHoy ? 700 : 400 }}>
                                   {d.pct >= 0 ? "+" : ""}{fmt.num(d.pct, 1)}
                                 </span>
@@ -6878,7 +6942,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                       </td>
                       <td style={{ padding: "10px 12px", textAlign: "right" }}>
                         <button onClick={() => { setPosiciones(posiciones.filter((x) => x.ticker !== p.ticker)); avisarAlTablon("venta", p.ticker); }} style={{ background: "none", border: "none", color: C.rojo, cursor: "pointer", fontSize: 12 }}>
-                          vender/quitar
+                         {T("vender/quitar")}
                         </button>
                       </td>
                     </tr>
@@ -6888,7 +6952,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                           <div style={{ display: "flex", gap: 22, flexWrap: "wrap", alignItems: "flex-start", fontSize: 12 }}>
 
                             <div>
-                              <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, letterSpacing: 1 }}>HOY</div>
+                              <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, letterSpacing: 1 }}>{T("HOY")}</div>
                               {delDia && delDia.pct != null ? (
                                 <div style={{ fontFamily: fontData, fontWeight: 700, fontSize: 15, color: delDia.pct >= 0 ? C.verde : C.rojo }}>
                                   {delDia.pct >= 0 ? "+" : ""}{fmt.num(delDia.pct, 2)}%
@@ -6899,30 +6963,30 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                                   )}
                                 </div>
                               ) : (
-                                <div style={{ color: C.tintaSuave }}>Actualiza precios</div>
+                                <div style={{ color: C.tintaSuave }}>{T("Actualiza precios")}</div>
                               )}
                             </div>
 
                             <div>
-                              <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, letterSpacing: 1 }}>NOTA</div>
+                              <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, letterSpacing: 1 }}>{T("NOTA")}</div>
                               {d.notaEntrada != null || d.notaHoy != null ? (
                                 <div style={{ fontFamily: fontData, fontWeight: 700, fontSize: 15 }}>
                                   {d.notaEntrada != null ? d.notaEntrada : "—"}
                                   <span style={{ color: C.tintaSuave, margin: "0 6px", fontWeight: 400 }}>→</span>
                                   {d.notaHoy != null ? d.notaHoy : "—"}
                                   <span style={{ display: "block", fontWeight: 400, fontSize: 11, color: C.tintaSuave }}>
-                                    al comprar → hoy
+                                   {T("al comprar → hoy")}
                                   </span>
                                 </div>
                               ) : (
                                 <div style={{ color: C.tintaSuave, maxWidth: 230 }}>
-                                  Sin historial: añádela a Seguimiento para guardar su nota y su precio.
+                                 {T("Sin historial: añádela a Seguimiento para guardar su nota y su precio.")}
                                 </div>
                               )}
                             </div>
 
                             <div>
-                              <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, letterSpacing: 1 }}>PRECIO DESDE LA COMPRA</div>
+                              <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, letterSpacing: 1 }}>{T("PRECIO DESDE LA COMPRA")}</div>
                               {d.grafico.length >= 2 ? (
                                 <>
                                   <Chispa valores={d.grafico.map(function (x) { return x.p; })}
@@ -6947,7 +7011,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                             </div>
 
                             <div>
-                              <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, letterSpacing: 1 }}>SEGÚN EL ANÁLISIS</div>
+                              <div style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave, letterSpacing: 1 }}>{T("SEGÚN EL ANÁLISIS")}</div>
                               {d.objetivo != null ? (
                                 <div>
                                   <span style={{ fontFamily: fontData, fontWeight: 700, fontSize: 15 }}>{fmt.num(d.objetivo)}</span>
@@ -6957,11 +7021,11 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                                     </span>
                                   )}
                                   <span style={{ display: "block", fontSize: 11, color: C.tintaSuave }}>
-                                    precio a 5 años{d.cuando ? " · " + new Date(d.cuando).toLocaleDateString("es-ES") : ""}
+                                   {T("precio a 5 años")}{d.cuando ? " · " + new Date(d.cuando).toLocaleDateString(LOCALE) : ""}
                                   </span>
                                 </div>
                               ) : (
-                                <div style={{ color: C.tintaSuave, maxWidth: 200 }}>Analízala para tener una previsión.</div>
+                                <div style={{ color: C.tintaSuave, maxWidth: 200 }}>{T("Analízala para tener una previsión.")}</div>
                               )}
                             </div>
 
@@ -6975,11 +7039,11 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
               </tbody>
               <tfoot>
                 <tr style={{ borderTop: `2px solid ${C.tinta}`, fontFamily: fontData, fontWeight: 700 }}>
-                  <td style={{ padding: "10px 12px" }}>TOTAL</td>
+                  <td style={{ padding: "10px 12px" }}>{T("TOTAL")}</td>
                   {/* Si alguna posicion no trae coste, el total no la cuenta: hay que
                       decirlo aqui, que es donde se mira la cifra. */}
                   <td colSpan={2} style={{ padding: "10px 12px", textAlign: "right", color: C.tintaSuave, fontWeight: 400 }}>
-                    invertido: {fmt.num(totalInvertido)}
+                   {T("invertido:")} {fmt.num(totalInvertido)}
                     {sinCoste > 0 && (
                       <span style={{ display: "block", fontSize: 11 }}>
                         {sinCoste === 1 ? "1 posición sin precio de compra, fuera del total" : sinCoste + " posiciones sin precio de compra, fuera del total"}
@@ -7006,23 +7070,23 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                     <td colSpan={7} style={{ padding: "8px 12px", fontSize: 11, color: C.tintaSuave, borderTop: `1px dotted ${C.linea}` }}>
                       {dinero.mezcla ? (
                         <span>
-                          Hay posiciones en {dinero.monedas.join(", ")}. El total está convertido a {dinero.base || "la moneda base de tu cuenta"} al cambio de hoy, así que no cuenta lo que haya hecho la divisa desde cada compra.
+                         {T("Hay posiciones en")} {dinero.monedas.join(", ")}{T(". El total está convertido a")} {dinero.base || "la moneda base de tu cuenta"} {T("al cambio de hoy, así que no cuenta lo que haya hecho la divisa desde cada compra.")}
                         </span>
                       ) : (
                         <span>
-                          Las cifras están en {dinero.moneda}.
+                         {T("Las cifras están en")} {dinero.moneda}.
                           {dinero.cambio != null && dinero.cambio !== 1 && (
                             <span>
-                              {" "}En {dinero.base || "la moneda base de tu cuenta"} son ≈ {fmt.num(totalInvertido * dinero.cambio)} invertidos
+                              {" "}{T("En")} {dinero.base || "la moneda base de tu cuenta"} {T("son ≈")} {fmt.num(totalInvertido * dinero.cambio)} {T("invertidos")}
                               {pnl !== null ? " y " + (pnl >= 0 ? "+" : "") + fmt.num(pnl * dinero.cambio) + " de resultado" : ""},
-                              {" "}al cambio de hoy (1 {dinero.moneda} = {fmt.num(dinero.cambio, 4)}).
+                              {" "}{T("al cambio de hoy (1")} {dinero.moneda} = {fmt.num(dinero.cambio, 4)}).
                             </span>
                           )}
                         </span>
                       )}
                       {sinCambio > 0 && (
                         <span style={{ display: "block" }}>
-                          {sinCambio === 1 ? "1 posición sin tipo de cambio, fuera del total" : sinCambio + " posiciones sin tipo de cambio, fuera del total"}: vuelve a traerlas de IBKR.
+                          {sinCambio === 1 ? "1 posición sin tipo de cambio, fuera del total" : sinCambio + " posiciones sin tipo de cambio, fuera del total"}{T(": vuelve a traerlas de IBKR.")}
                         </span>
                       )}
                     </td>
@@ -7038,13 +7102,13 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
             <LineaDelResultado linea={comoVa} moneda={dinero.mezcla ? dinero.base : dinero.moneda} />
           ) : (
             <div style={{ borderTop: `1px dotted ${C.linea}`, padding: "14px 12px", fontSize: 12, color: C.tintaSuave }}>
-              En cuanto estén los históricos, aquí va la línea del resultado con el cero en lo que pagaste.
+             {T("En cuanto estén los históricos, aquí va la línea del resultado con el cero en lo que pagaste.")}
             </div>
           )}
         </div>
       ) : (
         <div style={{ background: C.blanco, border: `1px dashed ${C.linea}`, borderRadius: 6, padding: 30, textAlign: "center", fontSize: 13, color: C.tintaSuave }}>
-          Sin posiciones todavía. Registra tu primera compra arriba.
+         {T("Sin posiciones todavía. Registra tu primera compra arriba.")}
         </div>
       )}
 
@@ -7107,7 +7171,7 @@ function MiBroker({ setAviso }) {
         setAviso((j && j.error) || "No se ha podido guardar la conexión.");
       }
     } catch (e) {
-      setAviso("No se ha podido hablar con el servidor.");
+      setAviso(T("No se ha podido hablar con el servidor."));
     }
     setGuardando(false);
   };
@@ -7115,10 +7179,10 @@ function MiBroker({ setAviso }) {
   const desconectar = async () => {
     try {
       await buscarConTope("/api/broker", { method: "DELETE" });
-      setAviso("Cuenta de IBKR desconectada. Lo que ya tengas en la cartera se queda.");
+      setAviso(T("Cuenta de IBKR desconectada. Lo que ya tengas en la cartera se queda."));
       mirar();
     } catch (e) {
-      setAviso("No se ha podido desconectar.");
+      setAviso(T("No se ha podido desconectar."));
     }
   };
 
@@ -7137,8 +7201,8 @@ function MiBroker({ setAviso }) {
    */
   const formulario = (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-      <Campo valor={token} onChange={setToken} placeholder="Flex Web Service Token" ancho={230} />
-      <Campo valor={consulta} onChange={setConsulta} placeholder="Query ID" ancho={130} />
+      <Campo valor={token} onChange={setToken} placeholder={T("Flex Web Service Token")} ancho={230} />
+      <Campo valor={consulta} onChange={setConsulta} placeholder={T("Query ID")} ancho={130} />
       <Boton onClick={guardar} deshabilitado={guardando || !token.trim() || !consulta.trim()}>
         {guardando ? "Guardando…" : estado.configurado ? "Guardar el testigo" : "Conectar"}
       </Boton>
@@ -7148,7 +7212,7 @@ function MiBroker({ setAviso }) {
   return (
     <details open={!estado.configurado} style={{ marginBottom: 20, background: C.blanco, border: `1px solid ${C.linea}`, borderRadius: 6, padding: "12px 16px" }}>
       <summary style={{ cursor: "pointer", fontFamily: fontData, fontSize: 11, color: C.laton, letterSpacing: 1 }}>
-        MI CUENTA DE IBKR{estado.configurado ? (estado.de === "servidor" ? " · LA DEL SERVIDOR" : " · CONECTADA") : ""}
+       {T("MI CUENTA DE IBKR")}{estado.configurado ? (estado.de === "servidor" ? " · LA DEL SERVIDOR" : " · CONECTADA") : ""}
       </summary>
 
       {/* Tres situaciones y no dos: cuenta propia, la del servidor, o ninguna.
@@ -7157,34 +7221,34 @@ function MiBroker({ setAviso }) {
       {estado.configurado && estado.de === "servidor" ? (
         <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.6 }}>
           <p style={{ margin: "0 0 10px", color: C.tintaSuave }}>
-            Estás leyendo la cuenta que tiene puesta el servidor, la de quien administra Delfos. El botón «Traer de IBKR» ya te funciona: no tienes que conectar nada.
+           {T("Estás leyendo la cuenta que tiene puesta el servidor, la de quien administra Delfos. El botón «Traer de IBKR» ya te funciona: no tienes que conectar nada.")}
           </p>
           <p style={{ margin: 0, color: C.tintaSuave }}>
-            Los testigos de IBKR caducan. Si el del servidor ha caducado —o quieres leer otra cuenta—, saca uno nuevo en IBKR y pégalo aquí: el tuyo manda sobre el del servidor, y eso lo arregla desde esta pantalla.
+           {T("Los testigos de IBKR caducan. Si el del servidor ha caducado —o quieres leer otra cuenta—, saca uno nuevo en IBKR y pégalo aquí: el tuyo manda sobre el del servidor, y eso lo arregla desde esta pantalla.")}
           </p>
           <p style={{ margin: "10px 0 0", color: C.tintaSuave }}>
-            Hacen falta los dos. El <strong>Query ID</strong> lo ves en IBKR al lado del nombre de tu consulta, en <strong>Performance &amp; Reports → Flex Queries</strong>; el <strong>testigo</strong> se genera ahí mismo, en Flex Web Service.
+           {T("Hacen falta los dos. El")} <strong>{T("Query ID")}</strong> {T("lo ves en IBKR al lado del nombre de tu consulta, en")} <strong>{T("Performance & Reports → Flex Queries")}</strong>{T("; el")} <strong>{T("testigo")}</strong> {T("se genera ahí mismo, en Flex Web Service.")}
           </p>
           <div style={{ marginTop: 12 }}>{formulario}</div>
         </div>
       ) : estado.configurado ? (
         <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.6 }}>
           <p style={{ margin: "0 0 10px", color: C.tintaSuave }}>
-            Tienes tu cuenta conectada{estado.puestoEn ? " desde el " + new Date(estado.puestoEn).toLocaleDateString("es-ES") : ""}. El botón «Traer de IBKR» lee tus posiciones y las de nadie más.
+           {T("Tienes tu cuenta conectada")}{estado.puestoEn ? " desde el " + new Date(estado.puestoEn).toLocaleDateString(LOCALE) : ""}{T(". El botón «Traer de IBKR» lee tus posiciones y las de nadie más.")}
           </p>
           <p style={{ margin: "0 0 10px", color: C.tintaSuave }}>
-            El testigo no se puede volver a ver, aquí ni en ningún sitio. Si lo has perdido, o ha caducado, saca otro en IBKR y pégalo aquí: sustituye al que había, sin tener que desconectar nada.
+           {T("El testigo no se puede volver a ver, aquí ni en ningún sitio. Si lo has perdido, o ha caducado, saca otro en IBKR y pégalo aquí: sustituye al que había, sin tener que desconectar nada.")}
           </p>
           <div style={{ marginTop: 12, marginBottom: 14 }}>{formulario}</div>
-          <Boton secundario onClick={desconectar}>Desconectar mi cuenta</Boton>
+          <Boton secundario onClick={desconectar}>{T("Desconectar mi cuenta")}</Boton>
         </div>
       ) : (
         <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.6 }}>
           <p style={{ margin: "0 0 12px", color: C.tintaSuave }}>
-            Para traer tus posiciones de Interactive Brokers hacen falta dos números suyos. En IBKR: <strong>Performance &amp; Reports → Flex Queries</strong>. Allí se crea una consulta con tus posiciones —de ahí sale el <strong>Query ID</strong>— y se genera un <strong>Flex Web Service Token</strong>.
+           {T("Para traer tus posiciones de Interactive Brokers hacen falta dos números suyos. En IBKR:")} <strong>{T("Performance & Reports → Flex Queries")}</strong>{T(". Allí se crea una consulta con tus posiciones —de ahí sale el")} <strong>{T("Query ID")}</strong>{T("— y se genera un")} <strong>{T("Flex Web Service Token")}</strong>.
           </p>
           <p style={{ margin: "0 0 12px", color: C.tintaSuave }}>
-            Delfos solo lee posiciones: no hay aquí manera de mandar una orden ni de mover dinero.
+           {T("Delfos solo lee posiciones: no hay aquí manera de mandar una orden ni de mover dinero.")}
           </p>
           {formulario}
         </div>
@@ -7205,24 +7269,24 @@ function Metodo() {
   return (
     <div>
       <div style={{ marginBottom: 16, background: C.latonClaro, border: `1px solid ${C.laton}55`, borderRadius: 6, padding: "12px 16px", fontSize: 12, lineHeight: 1.6, color: C.tinta }}>
-        <strong>Tus datos:</strong> la cartera, el seguimiento y los análisis se guardan en tu cuenta del servidor de Delfos, y por eso los tienes igual desde cualquier ordenador. Este navegador conserva una copia para seguir funcionando sin conexión. Ningún otro usuario puede verlos; quien administra Delfos tiene acceso técnico al servidor, como en cualquier aplicación alojada. Las preguntas al modelo salen desde el servidor de Delfos, con su clave: tú no tienes que sacarte ninguna.
+        <strong>{T("Tus datos:")}</strong> {T("la cartera, el seguimiento y los análisis se guardan en tu cuenta del servidor de Delfos, y por eso los tienes igual desde cualquier ordenador. Este navegador conserva una copia para seguir funcionando sin conexión. Ningún otro usuario puede verlos; quien administra Delfos tiene acceso técnico al servidor, como en cualquier aplicación alojada. Las preguntas al modelo salen desde el servidor de Delfos, con su clave: tú no tienes que sacarte ninguna.")}
       </div>
     <div style={{ marginTop: 16, background: C.blanco, border: `1px solid ${C.linea}`, borderRadius: 6, padding: "16px 20px", fontSize: 13, lineHeight: 1.6 }}>
-      <div style={{ fontFamily: fontData, fontSize: 11, color: C.laton, letterSpacing: 1, marginBottom: 6 }}>METODOLOGÍA Y FUENTES</div>
+      <div style={{ fontFamily: fontData, fontSize: 11, color: C.laton, letterSpacing: 1, marginBottom: 6 }}>{T("METODOLOGÍA Y FUENTES")}</div>
       <p style={{ margin: "0 0 8px" }}>
-        <strong>Filtro de múltiplos ajustados al crecimiento</strong> · <em>Peter Lynch</em>. El PER y el EV/EBITDA máximos aceptables dependen del crecimiento histórico del beneficio por acción: a menos del 5 % de CAGR se exige PER &lt; 16; hasta el 10 %, PER &lt; 20; y así escalonadamente hasta 35 para crecimientos superiores al 20 %. Es la traducción práctica de su principio del PEG: el PER justo se parece a la tasa de crecimiento.
+        <strong>{T("Filtro de múltiplos ajustados al crecimiento")}</strong> · <em>{T("Peter Lynch")}</em>{T(". El PER y el EV/EBITDA máximos aceptables dependen del crecimiento histórico del beneficio por acción: a menos del 5 % de CAGR se exige PER < 16; hasta el 10 %, PER < 20; y así escalonadamente hasta 35 para crecimientos superiores al 20 %. Es la traducción práctica de su principio del PEG: el PER justo se parece a la tasa de crecimiento.")}
       </p>
       <p style={{ margin: "0 0 8px" }}>
-        <strong>Proyección a 5 años · rentabilidad esperada.</strong> Se proyecta el beneficio por acción al ritmo histórico (con tope del 25 % por prudencia), se aplica un PER objetivo no superior al máximo razonable, y de ahí salen el precio estimado y la TIR anual esperada, dividendo incluido. Es el método estándar de valoración por múltiplos futuros, sin autor único.
+        <strong>{T("Proyección a 5 años · rentabilidad esperada.")}</strong> {T("Se proyecta el beneficio por acción al ritmo histórico (con tope del 25 % por prudencia), se aplica un PER objetivo no superior al máximo razonable, y de ahí salen el precio estimado y la TIR anual esperada, dividendo incluido. Es el método estándar de valoración por múltiplos futuros, sin autor único.")}
       </p>
       <p style={{ margin: "0 0 8px" }}>
-        <strong>Índice cuantitativo.</strong> Reúne los 25 indicadores en una nota de 0 a 100 repartida en cinco bloques: valoración (30 %), rentabilidad y calidad del negocio (30 %), solvencia (20 %), accionista (10 %) y eficiencia (5 %). La calidad —ROIC, márgenes— recoge la idea de <em>Buffett y Munger</em> de preferir un buen negocio a un precio justo antes que uno mediocre muy barato; la solvencia, el margen de seguridad de <em>Graham</em>; y el bloque de accionista vigila si te diluyen o si recompran.
+        <strong>{T("Índice cuantitativo.")}</strong> {T("Reúne los 25 indicadores en una nota de 0 a 100 repartida en cinco bloques: valoración (30 %), rentabilidad y calidad del negocio (30 %), solvencia (20 %), accionista (10 %) y eficiencia (5 %). La calidad —ROIC, márgenes— recoge la idea de")} <em>{T("Buffett y Munger")}</em> {T("de preferir un buen negocio a un precio justo antes que uno mediocre muy barato; la solvencia, el margen de seguridad de")} <em>{T("Graham")}</em>{T("; y el bloque de accionista vigila si te diluyen o si recompran.")}
       </p>
       <p style={{ margin: "0 0 8px" }}>
-        <strong>Contrastes independientes.</strong> El <strong>F-Score</strong> de <em>Joseph Piotroski</em> comprueba nueve señales de que las cuentas mejoran respecto al año anterior; nació precisamente para distinguir, entre empresas baratas, las que se están recuperando de las trampas de valor. El <strong>Z-Score</strong> de <em>Edward Altman</em> estima el riesgo de quiebra a dos años. Ninguno se calcula en bancos ni aseguradoras: sus componentes no significan lo mismo en un balance financiero.
+        <strong>{T("Contrastes independientes.")}</strong> {T("El")} <strong>{T("F-Score")}</strong> {T("de")} <em>{T("Joseph Piotroski")}</em> {T("comprueba nueve señales de que las cuentas mejoran respecto al año anterior; nació precisamente para distinguir, entre empresas baratas, las que se están recuperando de las trampas de valor. El")} <strong>{T("Z-Score")}</strong> {T("de")} <em>{T("Edward Altman")}</em> {T("estima el riesgo de quiebra a dos años. Ninguno se calcula en bancos ni aseguradoras: sus componentes no significan lo mismo en un balance financiero.")}
       </p>
       <p style={{ margin: 0 }}>
-        <strong>Líderes · fuerza relativa (O'Neil)</strong> · <em>William O'Neil</em>. Ordena por comportamiento del precio frente al mercado, el eje de su método CAN SLIM. <strong>Vivero</strong> busca empresas en inflexión, los <em>turnarounds</em> de Lynch. <strong>Radar</strong> rastrea desplomes, en la línea del «punto de máximo pesimismo» de <em>John Templeton</em>.
+        <strong>{T("Líderes · fuerza relativa (O'Neil)")}</strong> · <em>{T("William O'Neil")}</em>{T(". Ordena por comportamiento del precio frente al mercado, el eje de su método CAN SLIM.")} <strong>{T("Vivero")}</strong> {T("busca empresas en inflexión, los")} <em>{T("turnarounds")}</em> {T("de Lynch.")} <strong>{T("Radar")}</strong> {T("rastrea desplomes, en la línea del «punto de máximo pesimismo» de")} <em>{T("John Templeton")}</em>.
       </p>
     </div>
     </div>
@@ -7272,9 +7336,9 @@ function cuandoFue(ms) {
   const d = new Date(ms);
   const hoy = new Date();
   const mismoDia = d.toDateString() === hoy.toDateString();
-  const hora = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  const hora = d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
   if (mismoDia) return "hoy a las " + hora;
-  return d.toLocaleDateString("es-ES", { day: "numeric", month: "short" }) + " a las " + hora;
+  return d.toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) + " a las " + hora;
 }
 
 function Tablon({ setAviso, abrirAnalisis, seguir, watchlist }) {
@@ -7333,7 +7397,7 @@ function Tablon({ setAviso, abrirAnalisis, seguir, watchlist }) {
   const publicarNota = function () {
     const texto = nota.texto.trim();
     const ticker = nota.ticker.trim().toUpperCase();
-    if (!texto && !ticker) { setAviso("Escribe algo o pon una empresa."); return; }
+    if (!texto && !ticker) { setAviso(T("Escribe algo o pon una empresa.")); return; }
     setPublicando(true);
     fetch("/api/tablon", {
       method: "POST",
@@ -7364,8 +7428,8 @@ function Tablon({ setAviso, abrirAnalisis, seguir, watchlist }) {
       .catch(function (e) { setAviso("No se ha podido quitar: " + e.message); });
   };
 
-  if (cargando) return <p style={{ color: C.tintaSuave, fontSize: 13 }}>Abriendo el tablón…</p>;
-  if (!estado) return <p style={{ color: C.tintaSuave, fontSize: 13 }}>El tablón no contesta. Vuelve a entrar en la pestaña.</p>;
+  if (cargando) return <p style={{ color: C.tintaSuave, fontSize: 13 }}>{T("Abriendo el tablón…")}</p>;
+  if (!estado) return <p style={{ color: C.tintaSuave, fontSize: 13 }}>{T("El tablón no contesta. Vuelve a entrar en la pestaña.")}</p>;
 
   const QUE = [
     ["compras", "cuando compro acciones de una empresa"],
@@ -7375,24 +7439,24 @@ function Tablon({ setAviso, abrirAnalisis, seguir, watchlist }) {
 
   return (
     <div style={{ maxWidth: 760 }}>
-      <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: "0 0 4px" }}>Tablón</h2>
+      <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: "0 0 4px" }}>{T("Tablón")}</h2>
       <p style={{ fontSize: 13, color: C.tintaSuave, margin: "0 0 16px", lineHeight: 1.5 }}>
-        Lo que se publica aquí lo ve todo el que entra en Delfos. Es para decir «mirad esta» y que el resto lo lea.
+       {T("Lo que se publica aquí lo ve todo el que entra en Delfos. Es para decir «mirad esta» y que el resto lo lea.")}
       </p>
 
       {/* Escribir algo. Lo primero de la pantalla porque es para lo que se entra. */}
       <div style={{ background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "14px 16px" }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
           <input value={nota.ticker} onChange={function (e) { setNota({ ...nota, ticker: e.target.value }); }}
-            placeholder="Empresa (opcional)" maxLength={15}
+            placeholder={T("Empresa (opcional)")} maxLength={15}
             style={{ fontFamily: fontData, fontSize: 12, padding: "6px 10px", width: 170, borderRadius: 3, border: "1px solid " + C.linea, background: C.papel, color: C.tinta, textTransform: "uppercase" }} />
-          <span style={{ fontSize: 12, color: C.tintaSuave }}>y lo que quieras contar:</span>
+          <span style={{ fontSize: 12, color: C.tintaSuave }}>{T("y lo que quieras contar:")}</span>
         </div>
         <textarea value={nota.texto} onChange={function (e) { setNota({ ...nota, texto: e.target.value }); }}
-          rows={3} maxLength={500} placeholder="Mirad esta: el margen lleva seis trimestres subiendo y el precio no se ha enterado."
+          rows={3} maxLength={500} placeholder={T("Mirad esta: el margen lleva seis trimestres subiendo y el precio no se ha enterado.")}
           style={{ width: "100%", boxSizing: "border-box", fontFamily: fontBody, fontSize: 13, lineHeight: 1.5, padding: "8px 10px", borderRadius: 3, border: "1px solid " + C.linea, background: C.papel, color: C.tinta, resize: "vertical" }} />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, gap: 10, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 11, color: C.tintaSuave }}>{500 - nota.texto.length} caracteres</span>
+          <span style={{ fontSize: 11, color: C.tintaSuave }}>{500 - nota.texto.length} {T("caracteres")}</span>
           <Boton onClick={publicarNota} deshabilitado={publicando}>{publicando ? "Publicando…" : "Publicar"}</Boton>
         </div>
       </div>
@@ -7400,25 +7464,25 @@ function Tablon({ setAviso, abrirAnalisis, seguir, watchlist }) {
       {/* Qué sale solo. Apagado de nacimiento: esto cuenta lo que alguien hace
           con su dinero, y eso no se enciende por descuido de otro. */}
       <div style={{ marginTop: 16, background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "14px 16px" }}>
-        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1, marginBottom: 8 }}>QUÉ PUBLICO SIN DECIRLO</div>
+        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1, marginBottom: 8 }}>{T("QUÉ PUBLICO SIN DECIRLO")}</div>
         {QUE.map(function (par) {
           return (
             <label key={par[0]} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, padding: "4px 0", cursor: "pointer" }}>
               <input type="checkbox" checked={estado.publica[par[0]] === true}
                 onChange={function (e) { cambiarQuePublico(par[0], e.target.checked); }} />
-              <span>Avisar {par[1]}</span>
+              <span>{T("Avisar")} {par[1]}</span>
             </label>
           );
         })}
         <p style={{ fontSize: 12, color: C.tintaSuave, margin: "10px 0 0", lineHeight: 1.5 }}>
-          Todo nace apagado. Lo automático dice la empresa y lo que ha pasado, nunca cuántas acciones ni a qué precio: eso es de cada uno. Y lo publicado se puede quitar, pero quitarlo no hace que nadie lo deje de haber leído.
+         {T("Todo nace apagado. Lo automático dice la empresa y lo que ha pasado, nunca cuántas acciones ni a qué precio: eso es de cada uno. Y lo publicado se puede quitar, pero quitarlo no hace que nadie lo deje de haber leído.")}
         </p>
       </div>
 
       {/* Lo que hay. */}
       <div style={{ marginTop: 20 }}>
         {estado.apuntes.length === 0 && (
-          <p style={{ fontSize: 13, color: C.tintaSuave }}>Todavía no hay nada. Lo primero que se publique sale aquí.</p>
+          <p style={{ fontSize: 13, color: C.tintaSuave }}>{T("Todavía no hay nada. Lo primero que se publique sale aquí.")}</p>
         )}
         {estado.apuntes.map(function (a) {
           const mio = a.quien === estado.yo;
@@ -7436,7 +7500,7 @@ function Tablon({ setAviso, abrirAnalisis, seguir, watchlist }) {
                 </span>
                 {(mio || estado.esAdmin) && (
                   <button onClick={function () { quitar(a.id); }}
-                    style={{ background: "none", border: "none", color: C.rojo, cursor: "pointer", fontSize: 11 }}>quitar</button>
+                    style={{ background: "none", border: "none", color: C.rojo, cursor: "pointer", fontSize: 11 }}>{T("quitar")}</button>
                 )}
               </div>
               <div style={{ fontSize: 14, marginTop: 4, lineHeight: 1.5 }}>
@@ -7446,13 +7510,13 @@ function Tablon({ setAviso, abrirAnalisis, seguir, watchlist }) {
                 <div style={{ marginTop: 8, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
                   <button onClick={function () { abrirAnalisis(a.ticker); }}
                     style={{ background: "none", border: "1px solid " + C.linea, borderRadius: 3, padding: "3px 9px", fontFamily: fontData, fontSize: 11, color: C.tinta, cursor: "pointer" }}>
-                    VER {a.ticker}
+                   {T("VER")} {a.ticker}
                   </button>
                   {watchlist.indexOf(a.ticker) === -1 ? (
                     <button onClick={function () { seguir(a.ticker); setAviso(a.ticker + " está ahora en tu seguimiento."); }}
-                      style={{ background: "none", border: "none", color: C.verde, cursor: "pointer", fontSize: 12 }}>seguir</button>
+                      style={{ background: "none", border: "none", color: C.verde, cursor: "pointer", fontSize: 12 }}>{T("seguir")}</button>
                   ) : (
-                    <span style={{ fontSize: 12, color: C.tintaSuave }}>ya la sigues</span>
+                    <span style={{ fontSize: 12, color: C.tintaSuave }}>{T("ya la sigues")}</span>
                   )}
                 </div>
               )}
@@ -7550,7 +7614,7 @@ function Ajustes({ apiKey, setApiKey, roicKey, setRoicKey, roicProxy, setRoicPro
       try { d = JSON.parse(String(lector.result)); } catch (err) { d = null; }
       if (!d || typeof d !== "object" || (!d.watchlist && !d.analisis && !d.posiciones)) {
         setRecuperado(null);
-        setAviso("Ese archivo no parece una copia de Delfos.");
+        setAviso(T("Ese archivo no parece una copia de Delfos."));
         return;
       }
       restaurar(d);
@@ -7560,15 +7624,15 @@ function Ajustes({ apiKey, setApiKey, roicKey, setRoicKey, roicProxy, setRoicPro
   };
   return (
     <div style={{ maxWidth: 620 }}>
-      <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: "0 0 16px" }}>Ajustes</h2>
+      <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: "0 0 16px" }}>{T("Ajustes")}</h2>
 
       <div style={{ background: C.verdeClaro, border: `1px solid ${C.verde}44`, borderRadius: 6, padding: "16px 20px", marginBottom: 16 }}>
-        <div style={{ fontFamily: fontData, fontSize: 11, color: C.verde, letterSpacing: 1, marginBottom: 6 }}>LAS FUENTES — YA RESUELTAS</div>
+        <div style={{ fontFamily: fontData, fontSize: 11, color: C.verde, letterSpacing: 1, marginBottom: 6 }}>{T("LAS FUENTES — YA RESUELTAS")}</div>
         <p style={{ fontSize: 13, color: C.tintaSuave, margin: 0, lineHeight: 1.5 }}>
-          Los datos de empresas, las cotizaciones y las preguntas al modelo pasan todas por el servidor de Delfos, que pone las claves. Nadie que use la aplicación tiene que registrarse en ningún sitio ni configurar nada, y las claves no llegan a su navegador. También funcionan las bolsas de fuera de EE. UU.
+         {T("Los datos de empresas, las cotizaciones y las preguntas al modelo pasan todas por el servidor de Delfos, que pone las claves. Nadie que use la aplicación tiene que registrarse en ningún sitio ni configurar nada, y las claves no llegan a su navegador. También funcionan las bolsas de fuera de EE. UU.")}
         </p>
         <p style={{ fontSize: 13, color: C.tintaSuave, margin: "10px 0 0", lineHeight: 1.5 }}>
-          Las claves se cambian en Vercel, en las variables del proyecto: <strong>FMP_API_KEY</strong>, <strong>ROIC_API_KEY</strong> y <strong>ANTHROPIC_API_KEY</strong>. La del modelo es de pago por uso y la paga quien administra, así que el gasto de todos va a la misma cuenta.
+         {T("Las claves se cambian en Vercel, en las variables del proyecto:")} <strong>{T("FMP_API_KEY")}</strong>, <strong>{T("ROIC_API_KEY")}</strong> {T("y")} <strong>{T("ANTHROPIC_API_KEY")}</strong>{T(". La del modelo es de pago por uso y la paga quien administra, así que el gasto de todos va a la misma cuenta.")}
         </p>
       </div>
 
@@ -7576,21 +7640,21 @@ function Ajustes({ apiKey, setApiKey, roicKey, setRoicKey, roicProxy, setRoicPro
           si no hay almacén, no hay nada compartido que regular. */}
       {plazo && (
         <div style={{ marginTop: 24, background: C.blanco, border: `1px solid ${C.linea}`, borderRadius: 6, padding: "16px 20px" }}>
-          <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1, marginBottom: 8 }}>LO QUE YA ESTÁ PENSADO</div>
+          <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1, marginBottom: 8 }}>{T("LO QUE YA ESTÁ PENSADO")}</div>
           <p style={{ fontSize: 13, color: C.tintaSuave, margin: "0 0 12px", lineHeight: 1.5 }}>
-            Cuando alguien pide un análisis cualitativo, una cadena de valor, el briefing o el análisis del radar, la respuesta se guarda. Si otra persona pide exactamente lo mismo dentro del plazo, se le da la guardada y no se vuelve a pagar. El botón de rehacer salta esto siempre.
+           {T("Cuando alguien pide un análisis cualitativo, una cadena de valor, el briefing o el análisis del radar, la respuesta se guarda. Si otra persona pide exactamente lo mismo dentro del plazo, se le da la guardada y no se vuelve a pagar. El botón de rehacer salta esto siempre.")}
           </p>
           <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13 }}>
-            <span>Una respuesta ya hecha vale</span>
+            <span>{T("Una respuesta ya hecha vale")}</span>
             <select value={plazo} disabled={guardandoPlazo}
               onChange={function (e) { cambiarPlazo(e.target.value); }}
               style={{ fontFamily: fontData, fontSize: 12, padding: "4px 8px", borderRadius: 3, border: "1px solid " + C.linea, background: C.papel, color: C.tinta }}>
               {plazos.map(function (p) { return <option key={p.valor} value={p.valor}>{p.etiqueta}</option>; })}
             </select>
-            {guardandoPlazo && <span style={{ fontSize: 12, color: C.tintaSuave }}>guardando…</span>}
+            {guardandoPlazo && <span style={{ fontSize: 12, color: C.tintaSuave }}>{T("guardando…")}</span>}
           </label>
           <p style={{ fontSize: 12, color: C.tintaSuave, margin: "12px 0 0", lineHeight: 1.5 }}>
-            Dos avisos, para que el plazo se elija sabiendo lo que hace. El análisis cualitativo y el briefing miran noticias: con un plazo largo, de vez en cuando se leerá una «noticia» de hace días. Y el briefing lleva dentro la cartera de quien lo pide, así que solo se aprovecha entre dos personas cuyo universo de empresas sea idéntico; cuando eso pasa, lo que vuelve está hecho con los mismos datos que ya tenían las dos.
+           {T("Dos avisos, para que el plazo se elija sabiendo lo que hace. El análisis cualitativo y el briefing miran noticias: con un plazo largo, de vez en cuando se leerá una «noticia» de hace días. Y el briefing lleva dentro la cartera de quien lo pide, así que solo se aprovecha entre dos personas cuyo universo de empresas sea idéntico; cuando eso pasa, lo que vuelve está hecho con los mismos datos que ya tenían las dos.")}
           </p>
         </div>
       )}
@@ -7599,25 +7663,25 @@ function Ajustes({ apiKey, setApiKey, roicKey, setRoicKey, roicProxy, setRoicPro
           cuando algo va mal, y una herramienta que enseña siempre sus tripas se
           lee como una que no está acabada. */}
       <div style={{ marginTop: 24, background: C.blanco, border: `1px solid ${C.linea}`, borderRadius: 6, padding: "16px 20px" }}>
-        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1, marginBottom: 8 }}>SI ALGO NO VA</div>
+        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1, marginBottom: 8 }}>{T("SI ALGO NO VA")}</div>
         <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer", fontSize: 13, lineHeight: 1.5 }}>
           <input type="checkbox" checked={!!diagnostico} onChange={(e) => setDiagnostico(e.target.checked)} style={{ marginTop: 3 }} />
           <span>
-            <strong>Enseñar qué hace la aplicación, paso a paso.</strong>
-            <span style={{ color: C.tintaSuave }}> Sale una caja con lo que se ha pedido, lo que ha contestado cada fuente y a qué hora, con un botón de copiar. Enciéndelo solo si algo falla: así se puede arreglar leyendo en vez de adivinando.</span>
+            <strong>{T("Enseñar qué hace la aplicación, paso a paso.")}</strong>
+            <span style={{ color: C.tintaSuave }}> {T("Sale una caja con lo que se ha pedido, lo que ha contestado cada fuente y a qué hora, con un botón de copiar. Enciéndelo solo si algo falla: así se puede arreglar leyendo en vez de adivinando.")}</span>
           </span>
         </label>
       </div>
 
       <div style={{ marginTop: 16, background: C.blanco, border: `1px solid ${C.linea}`, borderRadius: 6, padding: "16px 20px" }}>
-        <div style={{ fontFamily: fontData, fontSize: 11, color: C.laton, letterSpacing: 1, marginBottom: 8 }}>COPIA DE SEGURIDAD</div>
+        <div style={{ fontFamily: fontData, fontSize: 11, color: C.laton, letterSpacing: 1, marginBottom: 8 }}>{T("COPIA DE SEGURIDAD")}</div>
         <p style={{ fontSize: 13, color: C.tintaSuave, margin: "0 0 12px", lineHeight: 1.5 }}>
-          Un archivo con todo lo tuyo: la cartera, el seguimiento, los análisis y el historial. Al recuperarlo no se borra nada de lo que ya tengas, se junta.
+         {T("Un archivo con todo lo tuyo: la cartera, el seguimiento, los análisis y el historial. Al recuperarlo no se borra nada de lo que ya tengas, se junta.")}
         </p>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <Boton onClick={bajarCopia}>Descargar una copia</Boton>
+          <Boton onClick={bajarCopia}>{T("Descargar una copia")}</Boton>
           <label style={{ fontSize: 13, color: C.verde, cursor: "pointer", textDecoration: "underline" }}>
-            Recuperar de un archivo
+           {T("Recuperar de un archivo")}
             <input type="file" accept="application/json,.json" style={{ display: "none" }} onChange={subirCopia} />
           </label>
         </div>

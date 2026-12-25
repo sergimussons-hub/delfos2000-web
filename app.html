@@ -2892,8 +2892,12 @@ function Tendencia({ actual, onCalcular, calculando }) {
    * separado se ve la forma de cada serie sin que el eje de tiempo la
    * estire ni la encoja: ocho barras igual de anchas y en fila. No es la
    * misma pregunta, así que no sobra ninguna de las dos.
+   *
+   * Empieza por separado, que es la que se mira a diario: en dos segundos
+   * dice si la empresa crece o se frena. La otra se abre cuando la pregunta
+   * es si el mercado se ha enterado, y esa no se hace todos los días.
    */
-  const [vista, setVista] = useState("precio");
+  const [vista, setVista] = useState("sueltas");
   const puedeCruce = Boolean(tnd) && (tnd.fechas || []).filter(Boolean).length >= 2;
   /*
    * Cuántos entran en la vista de siempre: los de siempre.

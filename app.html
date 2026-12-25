@@ -4892,6 +4892,24 @@ function Marca({ medida = 30 }) {
 
 function App() {
   const [pestana, setPestana] = useState("briefing");
+
+  /*
+   * Cuántas cosas hay en el tablón sin leer.
+   *
+   * Se pregunta una vez al entrar y no se vuelve a preguntar sola. Un número
+   * que se persigue solo obliga a llamar al servidor cada pocos segundos por
+   * algo que casi siempre vale cero, y el tablón de cuatro personas no es un
+   * sitio donde haga falta enterarse al instante.
+   */
+  const [pendientes, setPendientes] = useState(0);
+  useEffect(function () {
+    let viva = true;
+    fetch("/api/tablon?cuenta=1")
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (viva && j && j.ok) setPendientes(j.pendientes || 0); })
+      .catch(function () { /* sin tablón, sin marca */ });
+    return function () { viva = false; };
+  }, []);
   /*
    * Si quien mira administra Delfos. `null` mientras no se sabe.
    *
@@ -5159,6 +5177,7 @@ function App() {
   const seguir = (ticker, ficha) => {
     if (!ticker || watchlist.indexOf(ticker) !== -1) return;
     setWatchlist(watchlist.concat([ticker]));
+    avisarAlTablon("seguimiento", ticker);
     const a = ficha || analisis[ticker];
     if (!a || !a.precio) return;
     setHistorial(function (h) {
@@ -5182,7 +5201,7 @@ function App() {
   const pestanas = [
     ["briefing", "Briefing"], ["analisis", "Análisis"], ["cartera", "Cartera"],
     ["seguimiento", "Seguimiento"], ["radar", "Radar"], ["vivero", "Vivero"],
-    ["cadena", "Cadena"], ["lideres", "Líderes"], ["metodo", "El método"],
+    ["cadena", "Cadena"], ["lideres", "Líderes"], ["tablon", "Tablón"], ["metodo", "El método"],
   ].concat(esAdmin ? [["ajustes", "Ajustes"]] : []);
 
   return (
@@ -5225,11 +5244,21 @@ function App() {
         </div>
         <nav style={{ display: "flex", gap: 4, marginTop: 14 }}>
           {pestanas.map(([id, nombre]) => (
-            <button key={id} onClick={() => setPestana(id)} style={{
+            <button key={id} onClick={() => { setPestana(id); if (id === "tablon") setPendientes(0); }} style={{
               background: pestana === id ? C.tinta : "transparent", color: pestana === id ? C.papel : C.tintaSuave,
               border: "none", borderRadius: "6px 6px 0 0", padding: "8px 16px",
               fontFamily: fontBody, fontSize: 14, fontWeight: 600, cursor: "pointer",
-            }}>{nombre}</button>
+            }}>
+              {nombre}
+              {/* La marca de que hay algo sin leer. Un número y no un punto: saber
+                  si es una cosa o son nueve cambia si lo miras ahora o luego. */}
+              {id === "tablon" && pendientes > 0 && (
+                <span style={{
+                  marginLeft: 7, background: C.rojo, color: C.blanco, borderRadius: 9,
+                  padding: "1px 6px", fontFamily: fontData, fontSize: 10, fontWeight: 700,
+                }}>{pendientes}</span>
+              )}
+            </button>
           ))}
         </nav>
       </header>
@@ -5281,6 +5310,10 @@ function App() {
         )}
         {pestana === "lideres" && (
           <Lideres apiKey={apiKey} lideres={lideres} setLideres={setLideres} setAviso={setAviso} irAAjustes={() => setPestana("ajustes")} abrirAnalisis={(t) => { setTickerPendiente(t); setPestana("analisis"); }} />
+        )}
+        {pestana === "tablon" && (
+          <Tablon setAviso={setAviso} watchlist={watchlist} seguir={seguir}
+            abrirAnalisis={(t) => { setTickerPendiente(t); setPestana("analisis"); }} />
         )}
         {pestana === "metodo" && <Metodo />}
 
@@ -6336,6 +6369,12 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
     } else {
       setPosiciones([...posiciones, { ticker: t, acciones: acc, precioCompra: pre, fecha: new Date().toISOString(), anotadaEn: new Date().toISOString() }]);
     }
+    /*
+     * Y al tablón, si su dueño lo tiene encendido. Aquí y no en lo que llega de
+     * Interactive Brokers: una importación trae la cartera entera de golpe y
+     * anunciaría seis compras de cosas compradas hace meses.
+     */
+    avisarAlTablon("compra", t);
     setNuevo({ ticker: "", acciones: "", precio: "" });
   };
 
@@ -6838,7 +6877,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                         {res !== null ? `${res >= 0 ? "+" : ""}${fmt.num(res)} (${fmt.pct(resPct)})` : "—"}
                       </td>
                       <td style={{ padding: "10px 12px", textAlign: "right" }}>
-                        <button onClick={() => setPosiciones(posiciones.filter((x) => x.ticker !== p.ticker))} style={{ background: "none", border: "none", color: C.rojo, cursor: "pointer", fontSize: 12 }}>
+                        <button onClick={() => { setPosiciones(posiciones.filter((x) => x.ticker !== p.ticker)); avisarAlTablon("venta", p.ticker); }} style={{ background: "none", border: "none", color: C.rojo, cursor: "pointer", fontSize: 12 }}>
                           vender/quitar
                         </button>
                       </td>
@@ -7203,6 +7242,227 @@ function Metodo() {
  * que quedarse en `servidor` o las peticiones al modelo dejan de encontrar el
  * puente. Código muerto que, si un día revive, rompe algo.
  */
+/*
+ * Contarle al tablón algo que acaba de pasar.
+ *
+ * Se manda y se olvida: si el tablón no contesta, la compra ya está anotada
+ * y lo que importa es eso. Quién publica qué lo decide el servidor mirando lo
+ * que tenga encendido cada uno, no esta pantalla, que puede llevar días
+ * abierta con una preferencia vieja dentro.
+ */
+function avisarAlTablon(tipo, ticker) {
+  if (!ticker) return;
+  fetch("/api/tablon", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tipo: tipo, ticker: ticker }),
+  }).catch(function () { /* el tablón es un extra, no un requisito */ });
+}
+
+/* Cómo se lee un apunte del tablón. Lo automático no trae texto: se arma aquí,
+   así que cambiar la redacción no obliga a tocar lo ya publicado. */
+function frasePorTipo(a) {
+  if (a.tipo === "compra") return "ha comprado " + a.ticker;
+  if (a.tipo === "venta") return "ha vendido o quitado " + a.ticker;
+  if (a.tipo === "seguimiento") return "ha puesto " + a.ticker + " en seguimiento";
+  return null;
+}
+
+function cuandoFue(ms) {
+  const d = new Date(ms);
+  const hoy = new Date();
+  const mismoDia = d.toDateString() === hoy.toDateString();
+  const hora = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  if (mismoDia) return "hoy a las " + hora;
+  return d.toLocaleDateString("es-ES", { day: "numeric", month: "short" }) + " a las " + hora;
+}
+
+function Tablon({ setAviso, abrirAnalisis, seguir, watchlist }) {
+  const [estado, setEstado] = useState(null);
+  const [cargando, setCargando] = useState(true);
+  const [nota, setNota] = useState({ ticker: "", texto: "" });
+  const [publicando, setPublicando] = useState(false);
+
+  /*
+   * Lo que estaba sin leer al entrar, guardado aparte.
+   *
+   * La marca de «visto» se pone nada más abrir, porque abrir es haberlo leído.
+   * Si la lista se pintara con lo que dice el servidor después de eso, lo nuevo
+   * dejaría de verse como nuevo en el mismo instante en que lo miras.
+   */
+  const [desdeDonde, setDesdeDonde] = useState(null);
+
+  const traer = function (marcarLeido) {
+    return fetch("/api/tablon")
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        setCargando(false);
+        if (!j || !j.ok) { setAviso((j && j.error) || "No se ha podido leer el tablón."); return; }
+        setEstado(j);
+        if (desdeDonde === null) setDesdeDonde(j.visto || 0);
+        if (marcarLeido && j.pendientes) {
+          fetch("/api/tablon", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ visto: true }),
+          }).catch(function () {});
+        }
+      })
+      .catch(function (e) { setCargando(false); setAviso("No se ha podido leer el tablón: " + e.message); });
+  };
+
+  useEffect(function () { traer(true); }, []);
+
+  const cambiarQuePublico = function (cual, valor) {
+    const antes = estado.publica;
+    const nuevo = { ...antes };
+    nuevo[cual] = valor;
+    setEstado({ ...estado, publica: nuevo });
+    fetch("/api/tablon", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ publica: nuevo }),
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) { setEstado({ ...estado, publica: antes }); setAviso((j && j.error) || "No se ha podido guardar."); }
+      })
+      .catch(function (e) { setEstado({ ...estado, publica: antes }); setAviso("No se ha podido guardar: " + e.message); });
+  };
+
+  const publicarNota = function () {
+    const texto = nota.texto.trim();
+    const ticker = nota.ticker.trim().toUpperCase();
+    if (!texto && !ticker) { setAviso("Escribe algo o pon una empresa."); return; }
+    setPublicando(true);
+    fetch("/api/tablon", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tipo: "nota", ticker: ticker, texto: texto }),
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        setPublicando(false);
+        if (!j || !j.ok) { setAviso((j && j.error) || "No se ha podido publicar."); return; }
+        setNota({ ticker: "", texto: "" });
+        traer(false);
+      })
+      .catch(function (e) { setPublicando(false); setAviso("No se ha podido publicar: " + e.message); });
+  };
+
+  const quitar = function (id) {
+    fetch("/api/tablon", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: id }),
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) { setAviso((j && j.error) || "No se ha podido quitar."); return; }
+        traer(false);
+      })
+      .catch(function (e) { setAviso("No se ha podido quitar: " + e.message); });
+  };
+
+  if (cargando) return <p style={{ color: C.tintaSuave, fontSize: 13 }}>Abriendo el tablón…</p>;
+  if (!estado) return <p style={{ color: C.tintaSuave, fontSize: 13 }}>El tablón no contesta. Vuelve a entrar en la pestaña.</p>;
+
+  const QUE = [
+    ["compras", "cuando compro acciones de una empresa"],
+    ["ventas", "cuando vendo o quito una posición"],
+    ["seguimiento", "cuando pongo una empresa en seguimiento"],
+  ];
+
+  return (
+    <div style={{ maxWidth: 760 }}>
+      <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: "0 0 4px" }}>Tablón</h2>
+      <p style={{ fontSize: 13, color: C.tintaSuave, margin: "0 0 16px", lineHeight: 1.5 }}>
+        Lo que se publica aquí lo ve todo el que entra en Delfos. Es para decir «mirad esta» y que el resto lo lea.
+      </p>
+
+      {/* Escribir algo. Lo primero de la pantalla porque es para lo que se entra. */}
+      <div style={{ background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "14px 16px" }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
+          <input value={nota.ticker} onChange={function (e) { setNota({ ...nota, ticker: e.target.value }); }}
+            placeholder="Empresa (opcional)" maxLength={15}
+            style={{ fontFamily: fontData, fontSize: 12, padding: "6px 10px", width: 170, borderRadius: 3, border: "1px solid " + C.linea, background: C.papel, color: C.tinta, textTransform: "uppercase" }} />
+          <span style={{ fontSize: 12, color: C.tintaSuave }}>y lo que quieras contar:</span>
+        </div>
+        <textarea value={nota.texto} onChange={function (e) { setNota({ ...nota, texto: e.target.value }); }}
+          rows={3} maxLength={500} placeholder="Mirad esta: el margen lleva seis trimestres subiendo y el precio no se ha enterado."
+          style={{ width: "100%", boxSizing: "border-box", fontFamily: fontBody, fontSize: 13, lineHeight: 1.5, padding: "8px 10px", borderRadius: 3, border: "1px solid " + C.linea, background: C.papel, color: C.tinta, resize: "vertical" }} />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, gap: 10, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 11, color: C.tintaSuave }}>{500 - nota.texto.length} caracteres</span>
+          <Boton onClick={publicarNota} deshabilitado={publicando}>{publicando ? "Publicando…" : "Publicar"}</Boton>
+        </div>
+      </div>
+
+      {/* Qué sale solo. Apagado de nacimiento: esto cuenta lo que alguien hace
+          con su dinero, y eso no se enciende por descuido de otro. */}
+      <div style={{ marginTop: 16, background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "14px 16px" }}>
+        <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1, marginBottom: 8 }}>QUÉ PUBLICO SIN DECIRLO</div>
+        {QUE.map(function (par) {
+          return (
+            <label key={par[0]} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, padding: "4px 0", cursor: "pointer" }}>
+              <input type="checkbox" checked={estado.publica[par[0]] === true}
+                onChange={function (e) { cambiarQuePublico(par[0], e.target.checked); }} />
+              <span>Avisar {par[1]}</span>
+            </label>
+          );
+        })}
+        <p style={{ fontSize: 12, color: C.tintaSuave, margin: "10px 0 0", lineHeight: 1.5 }}>
+          Todo nace apagado. Lo automático dice la empresa y lo que ha pasado, nunca cuántas acciones ni a qué precio: eso es de cada uno. Y lo publicado se puede quitar, pero quitarlo no hace que nadie lo deje de haber leído.
+        </p>
+      </div>
+
+      {/* Lo que hay. */}
+      <div style={{ marginTop: 20 }}>
+        {estado.apuntes.length === 0 && (
+          <p style={{ fontSize: 13, color: C.tintaSuave }}>Todavía no hay nada. Lo primero que se publique sale aquí.</p>
+        )}
+        {estado.apuntes.map(function (a) {
+          const mio = a.quien === estado.yo;
+          const nuevo = a.cuando > (desdeDonde || 0) && !mio;
+          const frase = frasePorTipo(a);
+          return (
+            <div key={a.id} style={{
+              background: nuevo ? C.verdeClaro : C.blanco,
+              border: "1px solid " + (nuevo ? C.verde + "55" : C.linea),
+              borderRadius: 6, padding: "12px 14px", marginBottom: 8,
+            }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+                <span style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 0.5 }}>
+                  {a.quien.toUpperCase()} · {cuandoFue(a.cuando)}{nuevo ? " · NUEVO" : ""}
+                </span>
+                {(mio || estado.esAdmin) && (
+                  <button onClick={function () { quitar(a.id); }}
+                    style={{ background: "none", border: "none", color: C.rojo, cursor: "pointer", fontSize: 11 }}>quitar</button>
+                )}
+              </div>
+              <div style={{ fontSize: 14, marginTop: 4, lineHeight: 1.5 }}>
+                {frase ? <span>{frase}</span> : <span style={{ whiteSpace: "pre-wrap" }}>{a.texto}</span>}
+              </div>
+              {a.ticker && (
+                <div style={{ marginTop: 8, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                  <button onClick={function () { abrirAnalisis(a.ticker); }}
+                    style={{ background: "none", border: "1px solid " + C.linea, borderRadius: 3, padding: "3px 9px", fontFamily: fontData, fontSize: 11, color: C.tinta, cursor: "pointer" }}>
+                    VER {a.ticker}
+                  </button>
+                  {watchlist.indexOf(a.ticker) === -1 ? (
+                    <button onClick={function () { seguir(a.ticker); setAviso(a.ticker + " está ahora en tu seguimiento."); }}
+                      style={{ background: "none", border: "none", color: C.verde, cursor: "pointer", fontSize: 12 }}>seguir</button>
+                  ) : (
+                    <span style={{ fontSize: 12, color: C.tintaSuave }}>ya la sigues</span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 function Ajustes({ apiKey, setApiKey, roicKey, setRoicKey, roicProxy, setRoicProxy, anthropicKey, setAnthropicKey, diagnostico, setDiagnostico, setAviso, restaurar }) {
   const [recuperado, setRecuperado] = useState(null);
 

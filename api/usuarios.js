@@ -1,5 +1,7 @@
 import {
+	borrarBroker,
 	borrarDatos,
+	borrarTablonDe,
 	borrarUsuario,
 	guardarDatos,
 	cookieDePeticion,
@@ -112,8 +114,17 @@ export default async function handler(req, res) {
 			const usuario = String(cuerpo.usuario || '').trim().toLowerCase();
 			if (!usuario) return res.status(400).json({ ok: false, error: 'Falta el usuario.' });
 			await borrarUsuario(usuario);
-			// Y lo suyo con ella: datos sin dueño no los vuelve a mirar nadie.
+			/*
+			 * Y lo suyo con ella: datos sin dueño no los vuelve a mirar nadie.
+			 *
+			 * El testigo de su cuenta de bolsa, el primero. Se quedaba: una
+			 * credencial con la que se lee una cartera entera, viva en la base y sin
+			 * nadie a quien pertenezca. Lo que publicó en el tablón se queda, que
+			 * eso ya lo leyeron los demás.
+			 */
 			await borrarDatos(usuario).catch(function () {});
+			await borrarBroker(usuario).catch(function () {});
+			await borrarTablonDe(usuario).catch(function () {});
 			return res.status(200).json({ ok: true });
 		}
 

@@ -37,12 +37,47 @@ const { useState, useEffect, useCallback } = React;
  */
 const TEXTOS = {
   ca: {
+    " — estimación tuya, no del histórico": " — estimació teva, no de l'històric",
+    " · CON TU ESTIMACIÓN": " · AMB LA TEVA ESTIMACIÓ",
+    " · CONECTADA": " · CONNECTADA",
+    " · datos: ROIC.ai": " · dades: ROIC.ai",
+    " · el círculo hueco es la compra": " · el cercle buit és la compra",
+    " · ficha del ": " · fitxa del ",
+    " · la raya roja es lo que pagaste": " · la ratlla vermella és el que vas pagar",
+    " · miradas ": " · mirades ",
+    " · NUEVO": " · NOU",
+    " · PEG esperado ": " · PEG esperat ",
+    " · sin fecha de compra": " · sense data de compra",
+    " · todos los sectores": " · tots els sectors",
+    " · ya estaba hecho": " · ja estava fet",
+    " (desde la nº ": " (des de la núm. ",
+    " (histórico, con tope prudente del 25 %)": " (històric, amb topall prudent del 25 %)",
+    " Añade empresas en Análisis o Cartera para un briefing a tu medida.": " Afegeix empreses a Anàlisi o Cartera per a un briefing a la teva mida.",
+    " añadida al seguimiento": " afegida al seguiment",
+    " candidatas": " candidates",
+    " Con tantos a la vez las cifras no caben: pasa por encima de una barra para verla.": " Amb tants alhora les xifres no hi caben: passa per sobre d'una barra per veure-la.",
+    " de los últimos ": " dels últims ",
+    " de resultado": " de resultat",
+    " desde el ": " des del ",
+    " ejercicios en pérdidas": " exercicis en pèrdues",
+    " empresas": " empreses",
+    " empresas y en una pasada caben ": " empreses i en una passada hi caben ",
+    " está ahora en tu seguimiento.": " és ara al teu seguiment.",
+    " La fuente no tiene precio antes del ": " La font no té preu abans del ",
+    " pasadas se recorre entera.": " passades es recorre sencera.",
+    " posiciones sin precio de compra, fuera del total": " posicions sense preu de compra, fora del total",
+    " posiciones sin tipo de cambio, fuera del total": " posicions sense tipus de canvi, fora del total",
+    " revisiones": " revisions",
+    " señales value detectadas: ": " senyals value detectats: ",
+    " sin línea encima: suele ser que la empresa todavía no cotizaba.": " sense línia a sobre: sol ser que l'empresa encara no cotitzava.",
+    " trimestres anteriores salen": " trimestres anteriors surten",
     "— el PER bajo engaña. Sobre el beneficio medio, el PER real sería ≈": "— el PER baix enganya. Sobre el benefici mitjà, el PER real seria ≈",
     "— los múltiplos altos engañan, y aquí es donde el value investor mira dos veces.": "— els múltiples alts enganyen, i aquí és on l'inversor value s'ho mira dues vegades.",
     "— merecen ficha completa en Análisis.": "— mereixen fitxa completa a Anàlisi.",
     "— y se genera un": "— i es genera un",
     ", no el día que cerró: entre los dos hay hasta dos meses, y el precio solo puede reaccionar al segundo.": ", no el dia que va tancar: entre els dos hi ha fins a dos mesos, i el preu només pot reaccionar al segon.",
     ", y un periodo más largo que el último día hábil.": ", i un període més llarg que l'últim dia hàbil.",
+    "; la última importación cubre ": "; l'última importació cobreix ",
     "; y el bloque de accionista vigila si te diluyen o si recompran.": "; i el bloc d'accionista vigila si et dilueixen o si recompren.",
     ": vuelve a traerlas de IBKR.": ": torna-les a portar d'IBKR.",
     ". Allí se crea una consulta con tus posiciones —de ahí sale el": ". Allà es crea una consulta amb les teves posicions —d'aquí surt el",
@@ -55,18 +90,26 @@ const TEXTOS = {
     ". Incluye dividendo.": ". Inclou dividend.",
     ". La del modelo es de pago por uso y la paga quien administra, así que el gasto de todos va a la misma cuenta.": ". La del model és de pagament per ús i la paga qui administra, així que la despesa de tothom va al mateix compte.",
     ". Ordena por comportamiento del precio frente al mercado, el eje de su método CAN SLIM.": ". Ordena pel comportament del preu respecte al mercat, l'eix del seu mètode CAN SLIM.",
+    ". Vuelve a buscar y seguirá por la nº ": ". Torna a buscar i seguirà per la núm. ",
     "· SIRVE A TODAS": "· SERVEIX A TOTES",
     "«La fuerza llama a la fuerza»": "«La força crida la força»",
     "«Sé codicioso cuando los demás tienen miedo»": "«Sigues cobdiciós quan els altres tenen por»",
     "(solo empresas ya analizadas, A-Z)": "(només empreses ja analitzades, A-Z)",
     "% hoy": "% avui",
     "% hoy)": "% avui)",
+    "+ Añadir a seguimiento": "+ Afegir al seguiment",
     "★ — síntesis de todo (PEG, crecimiento, castigo del precio, avisos y nota): 3★ caza prioritaria · 2★ interesante · 1★ vigilar · sin estrella, mejor pasar. La tabla se ordena por estrellas (y se reordena al calcular notas), o por la columna que cliques en la cabecera. AVISOS — ⚠ cíclica: el crecimiento puede ser pico de ciclo · 🩹 rebote: EPS disparado con ventas planas, huele a recuperación contable · ⚙ márgenes: el beneficio crece mucho más que las ventas, y los márgenes tienen techo · «limpia»: sin pegas automáticas (que no es lo mismo que sin riesgos). Pasa el ratón por cada icono para el detalle. «Estreno 🐣» = primer ejercicio en beneficios. Reglas del juego: posiciones pequeñas (2-3 %), ficha completa + cualitativo antes de tocar nada, y paciencia de años con las que aciertes.": "★ — síntesi de tot (PEG, creixement, càstig del preu, avisos i nota): 3★ caça prioritària · 2★ interessant · 1★ vigilar · sense estrella, millor passar. La taula s'ordena per estrelles (i es reordena en calcular notes), o per la columna que cliquis a la capçalera. AVISOS — ⚠ cíclica: el creixement pot ser pic de cicle · 🩹 rebot: EPS disparat amb vendes planes, fa olor de recuperació comptable · ⚙ marges: el benefici creix molt més que les vendes, i els marges tenen sostre · «neta»: sense pegues automàtiques (que no és el mateix que sense riscos). Passa el ratolí per cada icona per al detall. «Estrena 🐣» = primer exercici en beneficis. Regles del joc: posicions petites (2-3 %), fitxa completa + qualitatiu abans de tocar res, i paciència d'anys amb les que encertis.",
+    "✓ En seguimiento — quitar": "✓ En seguiment — treure",
     "a partes iguales en": "a parts iguals en",
     "Abriendo el tablón…": "Obrint el tauler…",
     "ACCESOS": "ACCESSOS",
     "ACCIONES": "ACCIONS",
     "Actualiza precios": "Actualitza preus",
+    "Actualizando…": "Actualitzant…",
+    "Actualizar briefing": "Actualitzar briefing",
+    "Actualizar consenso": "Actualitzar consens",
+    "Actualizar precios": "Actualitzar preus",
+    "Actualizar seguimiento": "Actualitzar seguiment",
     "ahora": "ara",
     "Ajusta tu crecimiento estimado:": "Ajusta el teu creixement estimat:",
     "Ajustes": "Ajustos",
@@ -80,32 +123,55 @@ const TEXTOS = {
     "ANÁLISIS VALUE DIARIO": "ANÀLISI VALUE DIÀRIA",
     "Analiza una empresa en la pestaña Análisis y pulsa «Añadir a seguimiento» en su ficha.": "Analitza una empresa a la pestanya Anàlisi i prem «Afegir a seguiment» a la seva fitxa.",
     "Analízala para tener una previsión.": "Analitza-la per tenir una previsió.",
+    "Analizando ": "Analitzant ",
+    "Analizar": "Analitzar",
     "Aplica el filtro Lynch —múltiplos máximos según crecimiento— y la proyección de rentabilidad esperada a 5 años.": "Aplica el filtre Lynch —múltiples màxims segons creixement— i la projecció de rendibilitat esperada a 5 anys.",
     "Aún no hay briefing": "Encara no hi ha briefing",
     "Aún no sigues ninguna empresa": "Encara no segueixes cap empresa",
     "Barre el mercado en busca de pequeñas que acaban de aprender a ganar dinero — y que aún cotizan como si no supieran.": "Escombra el mercat buscant petites que acaben d'aprendre a guanyar diners — i que encara cotitzen com si no en sabessin.",
+    "BARRIDO · ": "ESCOMBRADA · ",
     "Beneficio neto TTM": "Benefici net TTM",
     "BRUTO": "BRUT",
     "Buffett y Munger": "Buffett i Munger",
     "busca empresas en inflexión, los": "busca empreses en inflexió, els",
     "Buscando las más castigadas del sector…": "Buscant les més castigades del sector…",
+    "Buscando…": "Buscant…",
+    "Buscar líderes": "Buscar líders",
+    "Buscar promesas": "Buscar promeses",
     "Cada barra cae el día que se publicó ese": "Cada barra cau el dia que es va publicar aquell",
     "Caída de cada sector y mercado desde sus máximos de 52 semanas. Si el ETF no entra en tu plan de FMP, se aproxima con dos valores representativos (marcados con ≈). Cada escaneo cuesta ~40-60 consultas. Clic en una fila para desplegar las empresas más castigadas del sector.": "Caiguda de cada sector i mercat des dels seus màxims de 52 setmanes. Si l'ETF no entra al teu pla d'FMP, s'aproxima amb dos valors representatius (marcats amb ≈). Cada escaneig costa ~40-60 consultes. Clic en una fila per desplegar les empreses més castigades del sector.",
+    "Calculando ": "Calculant ",
+    "Calculando notas…": "Calculant notes…",
+    "Calculando…": "Calculant…",
+    "Calcular con noticias": "Calcular amb notícies",
+    "Calcular notas que falten": "Calcular les notes que falten",
+    "Calcular tendencia": "Calcular tendència",
+    "Candidata seria: merece estudio en profundidad": "Candidata seriosa: mereix estudi en profunditat",
     "caracteres": "caràcters",
+    "Cargando…": "Carregant…",
+    "Cargar gráfico": "Carregar gràfic",
     "CARTERA VIRTUAL · DESDE QUE CADA UNA ENTRÓ": "CARTERA VIRTUAL · DES QUE CADASCUNA HI VA ENTRAR",
+    "Cerrar": "Tancar",
     "Cerrar ficha": "Tancar fitxa",
+    "Clic para ordenar por esta columna": "Clic per ordenar per aquesta columna",
     "Clic para ordenar por lo que se ha movido hoy": "Clic per ordenar pel que s'ha mogut avui",
     "COBRADO": "COBRAT",
     "CÓMO VA LA CARTERA": "COM VA LA CARTERA",
     "Compara los últimos 4 trimestres con los 4 anteriores — crecimiento de ventas, beneficio y EPS, evolución de márgenes — y muestra el detalle trimestre a trimestre para ver si la empresa acelera o se frena.": "Compara els últims 4 trimestres amb els 4 anteriors —creixement de vendes, benefici i EPS, evolució de marges— i mostra el detall trimestre a trimestre per veure si l'empresa accelera o es frena.",
     "Completa ticker, número de acciones y precio de compra": "Omple el tiquer, el nombre d'accions i el preu de compra",
+    "Comprada hace muy poco: todavía no hay dos sesiones desde entonces.": "Comprada fa molt poc: encara no hi ha dues sessions des de llavors.",
     "comprueba nueve señales de que las cuentas mejoran respecto al año anterior; nació precisamente para distinguir, entre empresas baratas, las que se están recuperando de las trampas de valor. El": "comprova nou senyals que els comptes milloren respecte a l'any anterior; va néixer precisament per distingir, entre empreses barates, les que s'estan recuperant de les trampes de valor. El",
     "Con": "Amb",
+    "Conectar": "Connectar",
     "Consultado el": "Consultat el",
+    "Consultando IBKR…": "Consultant IBKR…",
+    "Consultando…": "Consultant…",
+    "Consultar consenso": "Consultar consens",
     "Contrastes independientes.": "Contrastos independents.",
     "COPIA DE SEGURIDAD": "CÒPIA DE SEGURETAT",
     "Copiado": "Copiat",
     "COTIZACIÓN HISTÓRICA": "COTITZACIÓ HISTÒRICA",
+    "crec. esperado ": "creix. esperat ",
     "crecimiento anual, %": "creixement anual, %",
     "CUAL.": "QUAL.",
     "CUÁNDO": "QUAN",
@@ -126,14 +192,18 @@ const TEXTOS = {
     "días": "dies",
     "Dividendos cobrados": "Dividends cobrats",
     "Dos avisos, para que el plazo se elija sabiendo lo que hace. El análisis cualitativo y el briefing miran noticias: con un plazo largo, de vez en cuando se leerá una «noticia» de hace días. Y el briefing lleva dentro la cartera de quien lo pide, así que solo se aprovecha entre dos personas cuyo universo de empresas sea idéntico; cuando eso pasa, lo que vuelve está hecho con los mismos datos que ya tenían las dos.": "Dos avisos, perquè el termini es triï sabent què fa. L'anàlisi qualitativa i el briefing miren notícies: amb un termini llarg, de tant en tant es llegirà una «notícia» de fa dies. I el briefing porta a dins la cartera de qui el demana, així que només s'aprofita entre dues persones amb un univers d'empreses idèntic; quan això passa, el que torna està fet amb les mateixes dades que ja tenien totes dues.",
+    "EDICIÓN DE HOY": "EDICIÓ D'AVUI",
+    "ejercicio (moneda de la empresa)": "exercici (moneda de l'empresa)",
     "El consenso de analistas solo está disponible vía FMP (tickers de EE. UU.)": "El consens d'analistes només està disponible via FMP (tiquers dels EUA)",
     "El detalle por empresas no está disponible para mercados fuera de EE. UU. con tu plan": "El detall per empreses no està disponible per a mercats fora dels EUA amb el teu pla",
     "El informe de IBKR cubre": "L'informe d'IBKR cobreix",
     "El método": "El mètode",
+    "el periodo pedido": "el període demanat",
     "El porqué de las caídas, si son oportunidad o trampa, y qué empresas mirar dentro de los sectores castigados:": "El perquè de les caigudes, si són oportunitat o trampa, i quines empreses mirar dins dels sectors castigats:",
     "El resultado lo calcula IBKR por orden de llegada (FIFO)": "El resultat el calcula IBKR per ordre d'arribada (FIFO)",
     "El tablón no contesta. Vuelve a entrar en la pestaña.": "El tauler no contesta. Torna a entrar a la pestanya.",
     "El testigo no se puede volver a ver, aquí ni en ningún sitio. Si lo has perdido, o ha caducado, saca otro en IBKR y pégalo aquí: sustituye al que había, sin tener que desconectar nada.": "El testimoni no es pot tornar a veure, ni aquí ni enlloc. Si l'has perdut, o ha caducat, treu-ne un altre a IBKR i enganxa'l aquí: substitueix el que hi havia, sense haver de desconnectar res.",
+    "el trimestre anterior sale": "el trimestre anterior surt",
     "El Vivero necesita tu clave de FMP — guárdala en Ajustes": "El Viver necessita la teva clau d'FMP — desa-la a Ajustos",
     "EMPRESA · CLIC PARA FICHA": "EMPRESA · CLIC PER A LA FITXA",
     "EMPRESA · CLIC PARA FICHA COMPLETA": "EMPRESA · CLIC PER A LA FITXA COMPLETA",
@@ -142,9 +212,15 @@ const TEXTOS = {
     "En cíclicas, juzga el momento del ciclo y el beneficio medio de varios años, no solo los múltiplos de hoy.": "En cícliques, jutja el moment del cicle i el benefici mitjà de diversos anys, no només els múltiples d'avui.",
     "En cuanto estén los históricos, aquí va la línea del resultado con el cero en lo que pagaste.": "Tan bon punt hi hagi els històrics, aquí va la línia del resultat amb el zero en el que vas pagar.",
     "en el periodo": "en el període",
+    "EN EL SERVIDOR": "AL SERVIDOR",
     "en seguimiento).": "en seguiment).",
     "Enseñar qué hace la aplicación, paso a paso.": "Ensenyar què fa l'aplicació, pas a pas.",
+    "Entre las dos últimas revisiones (": "Entre les dues últimes revisions (",
+    "entró hoy": "ha entrat avui",
+    "EPS por ": "EPS per ",
     "Escanea el mercado para ver qué sectores están en corrección o en pánico — de ahí sale la lista de la compra del value investor.": "Escaneja el mercat per veure quins sectors estan en correcció o en pànic — d'aquí surt la llista de la compra de l'inversor value.",
+    "Escaneando…": "Escanejant…",
+    "Escanear mercado": "Escanejar mercat",
     "ESCANEO ·": "ESCANEIG ·",
     "Escribe algo o pon una empresa.": "Escriu alguna cosa o posa-hi una empresa.",
     "Escribe una empresa que lo esté petando y mira quién cobra por detrás.": "Escriu una empresa que estigui petant-ho i mira qui cobra per darrere.",
@@ -154,39 +230,57 @@ const TEXTOS = {
     "Estás leyendo la cuenta que tiene puesta el servidor, la de quien administra Delfos. El botón «Traer de IBKR» ya te funciona: no tienes que conectar nada.": "Estàs llegint el compte que té posat el servidor, el de qui administra Delfos. El botó «Portar d'IBKR» ja et funciona: no has de connectar res.",
     "estima el riesgo de quiebra a dos años. Ninguno se calcula en bancos ni aseguradoras: sus componentes no significan lo mismo en un balance financiero.": "estima el risc de fallida a dos anys. Cap dels dos es calcula en bancs ni asseguradores: els seus components no signifiquen el mateix en un balanç financer.",
     "Estima la probabilidad de quiebra a dos años. Por encima de 2,6, zona segura; por debajo de 1,1, peligro. Es la versión Z'', válida fuera de la industria pesada.": "Estima la probabilitat de fallida a dos anys. Per sobre de 2,6, zona segura; per sota d'1,1, perill. És la versió Z'', vàlida fora de la indústria pesant.",
+    "estreno 🐣": "estrena 🐣",
     "Evolución del precio de la acción (cierres diarios) con rangos de 1 a 5 años. Cuesta una consulta a la fuente de datos.": "Evolució del preu de l'acció (tancaments diaris) amb rangs d'1 a 5 anys. Costa una consulta a la font de dades.",
+    "Explicar con noticias": "Explicar amb notícies",
     "F-SCORE DE PIOTROSKI · SOLIDEZ CONTABLE": "F-SCORE DE PIOTROSKI · SOLIDESA COMPTABLE",
     "Falta la clave de datos correspondiente en Ajustes": "Falta la clau de dades corresponent a Ajustos",
     "FECHA ENTRADA": "DATA D'ENTRADA",
     "Filtro de múltiplos ajustados al crecimiento": "Filtre de múltiples ajustats al creixement",
     "FMP solo ha devuelto un periodo con datos suficientes: con un punto no hay línea.": "FMP només ha retornat un període amb dades suficients: amb un punt no hi ha línia.",
+    "Foso competitivo": "Fossat competitiu",
     "Generado con IA y noticias recientes": "Generat amb IA i notícies recents",
+    "Generar briefing de hoy": "Generar briefing d'avui",
+    "Gestión y riesgos": "Gestió i riscos",
     "Guarda al menos una clave de datos (FMP o ROIC.ai) en Ajustes": "Desa almenys una clau de dades (FMP o ROIC.ai) a Ajustos",
     "Guarda al menos una clave de datos en Ajustes": "Desa almenys una clau de dades a Ajustos",
     "Guarda tu clave de FMP en Ajustes": "Desa la teva clau d'FMP a Ajustos",
     "Guarda tu clave de FMP en Ajustes para actualizar precios": "Desa la teva clau d'FMP a Ajustos per actualitzar preus",
     "guardando…": "desant…",
+    "Guardando…": "Desant…",
+    "Guardar el testigo": "Desar el testimoni",
+    "Hace falta más de una revisión para que haya señal": "Cal més d'una revisió perquè hi hagi senyal",
     "Hacen falta los dos. El": "Calen tots dos. El",
     "Hay posiciones en": "Hi ha posicions en",
     "Hay una versión más nueva publicada. Esta pestaña sigue con la anterior.": "Hi ha una versió més nova publicada. Aquesta pestanya segueix amb l'anterior.",
     "Herramienta de análisis personal. No constituye asesoramiento financiero. Metodología: Lynch (múltiplos ajustados al crecimiento), Buffett y Munger (calidad del negocio) y Graham (solvencia). Tus datos se guardan en tu cuenta del servidor de Delfos.": "Eina d'anàlisi personal. No constitueix assessorament financer. Metodologia: Lynch (múltiples ajustats al creixement), Buffett i Munger (qualitat del negoci) i Graham (solvència). Les teves dades es desen al teu compte del servidor de Delfos.",
+    "HISTORIAL DEL ÍNDICE": "HISTORIAL DE L'ÍNDEX",
     "HOY": "AVUI",
+    "hoy, en curso": "avui, en curs",
     "IBKR no ha devuelto ninguna posición en acciones.": "IBKR no ha retornat cap posició en accions.",
     "Idioma de la aplicación": "Idioma de l'aplicació",
     "ÍNDICE CUALITATIVO · NEGOCIO Y NOTICIAS": "ÍNDEX QUALITATIU · NEGOCI I NOTÍCIES",
     "ÍNDICE CUANTITATIVO · LOS NÚMEROS": "ÍNDEX QUANTITATIU · ELS NÚMEROS",
     "Índice cuantitativo.": "Índex quantitatiu.",
+    "Interesante con reservas: vigilar precio y riesgos": "Interessant amb reserves: vigilar preu i riscos",
     "invertido:": "invertit:",
     "invertidos": "invertits",
     "Investiga con IA el foso competitivo, el potencial del mercado/producto y las noticias recientes de la empresa y su sector, y lo convierte en nota.": "Investiga amb IA el fossat competitiu, el potencial del mercat/producte i les notícies recents de l'empresa i el seu sector, i ho converteix en nota.",
+    "investigando…": "investigant…",
+    "Investigando…": "Investigant…",
     "la cartera, el seguimiento y los análisis se guardan en tu cuenta del servidor de Delfos, y por eso los tienes igual desde cualquier ordenador. Este navegador conserva una copia para seguir funcionando sin conexión. Ningún otro usuario puede verlos; quien administra Delfos tiene acceso técnico al servidor, como en cualquier aplicación alojada. Las preguntas al modelo salen desde el servidor de Delfos, con su clave: tú no tienes que sacarte ninguna.": "la cartera, el seguiment i les anàlisis es desen al teu compte del servidor de Delfos, i per això els tens igual des de qualsevol ordinador. Aquest navegador en conserva una còpia per seguir funcionant sense connexió. Cap altre usuari els pot veure; qui administra Delfos té accés tècnic al servidor, com a qualsevol aplicació allotjada. Les preguntes al model surten des del servidor de Delfos, amb la seva clau: tu no n'has de treure cap.",
+    "La franja tiene ": "La franja té ",
     "La ha escrito un modelo buscando en la web, así que puede incluir relaciones que no existen: cada empresa trae el porqué y la fuente para que puedas comprobarlo. Y la búsqueda web encuentra el consenso —lo que ya se está contando—, que suele ser lo que ya ha subido. Lo que separa una idea de un titular son los números, no la lista.": "L'ha escrita un model buscant al web, així que pot incloure relacions que no existeixen: cada empresa porta el perquè i la font perquè ho puguis comprovar. I la cerca web troba el consens —allò que ja s'està explicant—, que sol ser el que ja ha pujat. El que separa una idea d'un titular són els números, no la llista.",
     "la línea roja es lo que pagaste · con las acciones que tienes hoy": "la línia vermella és el que vas pagar · amb les accions que tens avui",
+    "la moneda base de tu cuenta": "la moneda base del teu compte",
+    "la sección ": "la secció ",
     "Las cifras están en": "Les xifres estan en",
     "Las claves se cambian en Vercel, en las variables del proyecto:": "Les claus es canvien a Vercel, a les variables del projecte:",
     "LAS FUENTES — YA RESUELTAS": "LES FONTS — JA RESOLTES",
     "Las futuras grandes se compran en la inflexión, no en la IPO": "Les futures grans es compren en la inflexió, no en l'OPV",
     "Las palas y las que sirven a varias van primero: son las dos cosas que se vienen a buscar aquí. Quien depende de un solo cliente aguanta peor que quien le vende a todo el sector.": "Les pales i les que serveixen a diverses van primer: són les dues coses que es venen a buscar aquí. Qui depèn d'un sol client aguanta pitjor que qui ven a tot el sector.",
+    "las secciones ": "les seccions ",
+    "Leyendo la prensa…": "Llegint la premsa…",
     "Líderes": "Líders",
     "Líderes · fuerza relativa (O'Neil)": "Líders · força relativa (O'Neil)",
     "limpia": "neta",
@@ -201,11 +295,14 @@ const TEXTOS = {
     "marcada, además, Delfos sabrá cómo se llama la moneda de tu cuenta en vez de decir «la moneda base».": "marcada, a més, Delfos sabrà com es diu la moneda del teu compte en lloc de dir «la moneda base».",
     "Margen bruto": "Marge brut",
     "Margen neto": "Marge net",
+    "MARGEN NETO": "MARGE NET",
     "Margen operativo": "Marge operatiu",
+    "Mejor esperar o descartar por ahora": "Millor esperar o descartar per ara",
     "mejor:": "millor:",
     "METODOLOGÍA Y FUENTES": "METODOLOGIA I FONTS",
     "MI CUENTA DE IBKR": "EL MEU COMPTE D'IBKR",
     "Mide qué grandes valores llevan meses batiendo al índice de forma sostenida — el terreno de caza de la tendencia sólida.": "Mesura quins grans valors porten mesos batent l'índex de manera sostinguda — el terreny de caça de la tendència sòlida.",
+    "Midiendo…": "Mesurant…",
     "Mirad esta: el margen lleva seis trimestres subiendo y el precio no se ha enterado.": "Mireu aquesta: el marge porta sis trimestres pujant i el preu no se n'ha assabentat.",
     "Necesitas la clave de FMP en Ajustes": "Necessites la clau d'FMP a Ajustos",
     "NETO": "NET",
@@ -223,6 +320,7 @@ const TEXTOS = {
     "NOTA CUANT.": "NOTA QUANT.",
     "NOTA CUANTITATIVA": "NOTA QUANTITATIVA",
     "NOTA GLOBAL · 50 % NÚMEROS + 50 % NEGOCIO": "NOTA GLOBAL · 50 % NÚMEROS + 50 % NEGOCI",
+    "Noticias y tendencias": "Notícies i tendències",
     "Noticias, geopolítica, regulación y tendencias cruzadas con tu universo de inversión (": "Notícies, geopolítica, regulació i tendències creuades amb el teu univers d'inversió (",
     "Nueve comprobaciones sobre si las cuentas mejoran respecto al año anterior. Piotroski demostró que, entre empresas baratas, separa las que se están recuperando de las trampas de valor.": "Nou comprovacions sobre si els comptes milloren respecte a l'any anterior. Piotroski va demostrar que, entre empreses barates, separa les que s'estan recuperant de les trampes de valor.",
     "Ordenadas de mayor a menor castigo. La nota se rellena al calcularla o al analizar la empresa.": "Ordenades de major a menor càstig. La nota s'omple en calcular-la o en analitzar l'empresa.",
@@ -233,11 +331,14 @@ const TEXTOS = {
     "Para traer tus posiciones de Interactive Brokers hacen falta dos números suyos. En IBKR:": "Per portar les teves posicions d'Interactive Brokers calen dos números seus. A IBKR:",
     "peor:": "pitjor:",
     "PER futuro (": "PER futur (",
+    "Pidiendo precios…": "Demanant preus…",
     "por fuerza sostenida": "per força sostinguda",
+    "POR SEPARADO": "PER SEPARAT",
     "posible pico de ciclo": "possible pic de cicle",
     "posible valle de ciclo": "possible vall de cicle",
     "posiciones,": "posicions,",
     "POTENCIAL A 5 AÑOS": "POTENCIAL A 5 ANYS",
+    "Potencial mercado/producto": "Potencial mercat/producte",
     "Potencial según analistas": "Potencial segons analistes",
     "PRECIO": "PREU",
     "precio a 5 años": "preu a 5 anys",
@@ -251,6 +352,8 @@ const TEXTOS = {
     "Precio objetivo medio con su rango, recomendación agregada (comprar / mantener / vender) y PER-PEG sobre el beneficio esperado del próximo ejercicio. Dos o tres consultas a FMP; disponible para tickers de EE. UU.": "Preu objectiu mitjà amb el seu rang, recomanació agregada (comprar / mantenir / vendre) i PER-PEG sobre el benefici esperat del pròxim exercici. Dues o tres consultes a FMP; disponible per a tiquers dels EUA.",
     "PROYECCIÓN A 5 AÑOS · RENTABILIDAD ESPERADA": "PROJECCIÓ A 5 ANYS · RENDIBILITAT ESPERADA",
     "Proyección a 5 años · rentabilidad esperada.": "Projecció a 5 anys · rendibilitat esperada.",
+    "Publicando…": "Publicant…",
+    "Pulsa «Actualizar precios» para traer el histórico.": "Prem «Actualitzar preus» per portar l'històric.",
     "Pulsa «Generar briefing de hoy» para que analice las noticias de las últimas horas.": "Prem «Generar briefing d'avui» perquè analitzi les notícies de les últimes hores.",
     "QUÉ HA PASADO": "QUÈ HA PASSAT",
     "QUÉ PUBLICO SIN DECIRLO": "QUÈ PUBLICO SENSE DIR-HO",
@@ -267,8 +370,12 @@ const TEXTOS = {
     "Recomendación": "Recomanació",
     "RECOMENDACIÓN (Wall Street)": "RECOMANACIÓ (Wall Street)",
     "Reconstruido con los ratios publicados de cada": "Reconstruït amb les ràtios publicades de cada",
+    "Reconstruyendo…": "Reconstruint…",
     "Recuperar de un archivo": "Recuperar d'un fitxer",
+    "Reescanear": "Reescanejar",
     "Registra tus compras; las compras repetidas del mismo ticker promedian el precio.": "Registra les teves compres; les compres repetides del mateix tiquer fan la mitjana del preu.",
+    "Rehacer análisis": "Refer l'anàlisi",
+    "Rehaciendo…": "Refent…",
     "Rendimiento contra el S&P 500 a 1, 3, 6 y 12 meses, en percentiles 0-99 dentro de las ~120 grandes de EE. UU. La fórmula «tendencia sólida» pondera el largo plazo (6M y 1A al 40 %). Cada escaneo cuesta ~120 consultas y tarda un minuto.": "Rendiment contra l'S&P 500 a 1, 3, 6 i 12 mesos, en percentils 0-99 dins de les ~120 grans dels EUA. La fórmula «tendència sòlida» pondera el llarg termini (6M i 1A al 40 %). Cada escaneig costa ~120 consultes i triga un minut.",
     "RENT. 12M": "REND. 12M",
     "RENT. VIRTUAL": "REND. VIRTUAL",
@@ -291,9 +398,13 @@ const TEXTOS = {
     "Si has vendido o cobrado algo en ese periodo, lo que falta está en la consulta Flex de IBKR:": "Si has venut o cobrat alguna cosa en aquest període, el que falta és a la consulta Flex d'IBKR:",
     "Sin datos suficientes para puntuar.": "Sense dades suficients per puntuar.",
     "Sin detalle disponible.": "Sense detall disponible.",
+    "Sin el histórico de precios: las barras van en su fecha, pero no hay línea contra la que leerlas.": "Sense l'històric de preus: les barres van a la seva data, però no hi ha línia contra la qual llegir-les.",
+    "sin entrada": "sense entrada",
     "Sin historial: añádela a Seguimiento para guardar su nota y su precio.": "Sense historial: afegeix-la a Seguiment per desar-ne la nota i el preu.",
     "Sin posiciones todavía. Registra tu primera compra arriba.": "Encara sense posicions. Registra la teva primera compra a dalt.",
     "Small y mid caps de EE. UU. (1.000–30.000 M$) en su punto de inflexión: beneficio positivo creciendo >20 % anual o recién estrenado, ventas creciendo, y el crecimiento aún barato (PEG). Barre la franja por tramos de capitalización —no una muestra— y cada pasada mira las cuentas de hasta 260 empresas, continuando por donde se quedó la anterior. Tarda un par de minutos.": "Small i mid caps dels EUA (1.000–30.000 M$) al seu punt d'inflexió: benefici positiu creixent >20 % anual o acabat d'estrenar, vendes creixent, i el creixement encara barat (PEG). Escombra la franja per trams de capitalització —no una mostra— i cada passada mira els comptes de fins a 260 empreses, continuant per on es va quedar l'anterior. Triga un parell de minuts.",
+    "SOBRE EL PRECIO": "SOBRE EL PREU",
+    "SOLO AQUÍ": "NOMÉS AQUÍ",
     "Solo hay datos parciales del año anterior: faltan las comparaciones interanuales, pero los trimestres recientes sí se muestran.": "Només hi ha dades parcials de l'any anterior: falten les comparacions interanuals, però els trimestres recents sí que es mostren.",
     "son ≈": "són ≈",
     "Su beneficio actual es": "El seu benefici actual és",
@@ -311,19 +422,27 @@ const TEXTOS = {
     "TIR 3 años": "TIR 3 anys",
     "TIR 5 años": "TIR 5 anys",
     "Todavía no hay nada. Lo primero que se publique sale aquí.": "Encara no hi ha res. El primer que es publiqui surt aquí.",
+    "todavía no hay tanto historial": "encara no hi ha tant historial",
     "Todo": "Tot",
     "Todo nace apagado. Lo automático dice la empresa y lo que ha pasado, nunca cuántas acciones ni a qué precio: eso es de cada uno. Y lo publicado se puede quitar, pero quitarlo no hace que nadie lo deje de haber leído.": "Tot neix apagat. L'automàtic diu l'empresa i el que ha passat, mai quantes accions ni a quin preu: això és de cadascú. I el que s'ha publicat es pot treure, però treure-ho no fa que ningú deixi d'haver-ho llegit.",
     "Todos los sectores": "Tots els sectors",
+    "Traer de IBKR": "Portar d'IBKR",
     "Tu plan de FMP no incluye datos trimestrales: la comparación es entre los dos últimos ejercicios anuales y las barras muestran años.": "El teu pla d'FMP no inclou dades trimestrals: la comparació és entre els dos últims exercicis anuals i les barres mostren anys.",
     "Tus datos:": "Les teves dades:",
+    "ÚLTIMA EDICIÓN": "ÚLTIMA EDICIÓ",
+    "ÚLTIMOS EJERCICIOS": "ÚLTIMS EXERCICIS",
+    "ÚLTIMOS TRIMESTRES": "ÚLTIMS TRIMESTRES",
     "Un archivo con todo lo tuyo: la cartera, el seguimiento, los análisis y el historial. Al recuperarlo no se borra nada de lo que ya tengas, se junta.": "Un fitxer amb tot el teu: la cartera, el seguiment, les anàlisis i l'historial. En recuperar-lo no s'esborra res del que ja tinguis, s'ajunta.",
     "Una respuesta ya hecha vale": "Una resposta ja feta val",
     "VARA DE MEDIR ADAPTADA": "VARA DE MESURAR ADAPTADA",
     "vender/quitar": "vendre/treure",
     "VENTAS": "VENDES",
+    "Ventas por ": "Vendes per ",
     "Ventas TTM": "Vendes TTM",
     "Ventas y dividendos": "Vendes i dividends",
     "VER": "VEURE",
+    "Ver (2 consultas)": "Veure (2 consultes)",
+    "Ver más de ": "Veure més de ",
     "VEREDICTO": "VEREDICTE",
     "Vivero": "Viver",
     "Vivero de promesas": "Viver de promeses",
@@ -335,8 +454,45 @@ const TEXTOS = {
     "y trae las dos secciones: en ese periodo no has vendido nada ni has cobrado ningún dividendo.": "i porta les dues seccions: en aquest període no has venut res ni has cobrat cap dividend.",
     "ya la sigues": "ja la segueixes",
     "Z-SCORE DE ALTMAN · RIESGO DE QUIEBRA": "Z-SCORE D'ALTMAN · RISC DE FALLIDA",
+    "ZONA DE PELIGRO": "ZONA DE PERILL",
+    "ZONA GRIS": "ZONA GRISA",
   },
   en: {
+    " — estimación tuya, no del histórico": " — your estimate, not the history's",
+    " · CON TU ESTIMACIÓN": " · WITH YOUR ESTIMATE",
+    " · CONECTADA": " · CONNECTED",
+    " · datos: ROIC.ai": " · data: ROIC.ai",
+    " · el círculo hueco es la compra": " · the hollow circle is the purchase",
+    " · ficha del ": " · card from ",
+    " · LA DEL SERVIDOR": " · THE SERVER'S",
+    " · la raya roja es lo que pagaste": " · the red line is what you paid",
+    " · miradas ": " · looked at ",
+    " · NUEVO": " · NEW",
+    " · PEG esperado ": " · expected PEG ",
+    " · sin fecha de compra": " · no purchase date",
+    " · todos los sectores": " · all sectors",
+    " · ya estaba hecho": " · already done",
+    " (desde la nº ": " (from no. ",
+    " (histórico, con tope prudente del 25 %)": " (historical, capped prudently at 25 %)",
+    " Añade empresas en Análisis o Cartera para un briefing a tu medida.": " Add companies in Analysis or Portfolio for a briefing tailored to you.",
+    " añadida al seguimiento": " added to the watchlist",
+    " candidatas": " candidates",
+    " Con tantos a la vez las cifras no caben: pasa por encima de una barra para verla.": " With so many at once the figures do not fit: hover over a bar to see it.",
+    " de los últimos ": " of the last ",
+    " de resultado": " of result",
+    " desde el ": " since ",
+    " ejercicios en pérdidas": " years in losses",
+    " empresas": " companies",
+    " empresas y en una pasada caben ": " companies and one pass covers ",
+    " está ahora en tu seguimiento.": " is now on your watchlist.",
+    " La fuente no tiene precio antes del ": " The source has no price before ",
+    " pasadas se recorre entera.": " passes cover it whole.",
+    " posiciones sin precio de compra, fuera del total": " positions with no purchase price, outside the total",
+    " posiciones sin tipo de cambio, fuera del total": " positions with no exchange rate, outside the total",
+    " revisiones": " reviews",
+    " señales value detectadas: ": " value signals detected: ",
+    " sin línea encima: suele ser que la empresa todavía no cotizaba.": " with no line above: usually the company was not listed yet.",
+    " trimestres anteriores salen": " earlier quarters appear",
     "— el PER bajo engaña. Sobre el beneficio medio, el PER real sería ≈": "— the low P/E is deceptive. On average earnings, the real P/E would be ≈",
     "— los múltiplos altos engañan, y aquí es donde el value investor mira dos veces.": "— high multiples are deceptive, and this is where the value investor looks twice.",
     "— merecen ficha completa en Análisis.": "— they deserve a full card in Analysis.",
@@ -344,6 +500,7 @@ const TEXTOS = {
     ", no el día que cerró: entre los dos hay hasta dos meses, y el precio solo puede reaccionar al segundo.": ", not the day it closed: there can be two months between them, and the price can only react to the second.",
     ", y un periodo más largo que el último día hábil.": ", and a period longer than the last business day.",
     "; el": "; the",
+    "; la última importación cubre ": "; the last import covers ",
     "; y el bloque de accionista vigila si te diluyen o si recompran.": "; and the shareholder block watches whether you are being diluted or they are buying back.",
     ": vuelve a traerlas de IBKR.": ": fetch them from IBKR again.",
     ". Allí se crea una consulta con tus posiciones —de ahí sale el": ". There you create a query with your positions — that is where the",
@@ -356,14 +513,17 @@ const TEXTOS = {
     ". Incluye dividendo.": ". Dividend included.",
     ". La del modelo es de pago por uso y la paga quien administra, así que el gasto de todos va a la misma cuenta.": ". The model's key is pay-per-use and is paid by whoever administers Delfos, so everyone's spending goes to the same account.",
     ". Ordena por comportamiento del precio frente al mercado, el eje de su método CAN SLIM.": ". It ranks by price behaviour against the market, the axis of his CAN SLIM method.",
+    ". Vuelve a buscar y seguirá por la nº ": ". Search again and it will carry on from no. ",
     "· SIRVE A TODAS": "· SERVES ALL OF THEM",
     "«La fuerza llama a la fuerza»": "«Strength begets strength»",
     "«Sé codicioso cuando los demás tienen miedo»": "«Be greedy when others are fearful»",
     "(solo empresas ya analizadas, A-Z)": "(only companies already analysed, A-Z)",
     "% hoy": "% today",
     "% hoy)": "% today)",
+    "+ Añadir a seguimiento": "+ Add to watchlist",
     "★ — síntesis de todo (PEG, crecimiento, castigo del precio, avisos y nota): 3★ caza prioritaria · 2★ interesante · 1★ vigilar · sin estrella, mejor pasar. La tabla se ordena por estrellas (y se reordena al calcular notas), o por la columna que cliques en la cabecera. AVISOS — ⚠ cíclica: el crecimiento puede ser pico de ciclo · 🩹 rebote: EPS disparado con ventas planas, huele a recuperación contable · ⚙ márgenes: el beneficio crece mucho más que las ventas, y los márgenes tienen techo · «limpia»: sin pegas automáticas (que no es lo mismo que sin riesgos). Pasa el ratón por cada icono para el detalle. «Estreno 🐣» = primer ejercicio en beneficios. Reglas del juego: posiciones pequeñas (2-3 %), ficha completa + cualitativo antes de tocar nada, y paciencia de años con las que aciertes.": "★ — a synthesis of everything (PEG, growth, price punishment, warnings and score): 3★ priority hunt · 2★ interesting · 1★ watch · no star, better skip. The table sorts by stars (and re-sorts when scores are calculated), or by whichever column header you click. WARNINGS — ⚠ cyclical: the growth may be a cycle peak · 🩹 bounce: EPS soaring with flat sales, smells of accounting recovery · ⚙ margins: profit growing much faster than sales, and margins have a ceiling · «clean»: no automatic objections (which is not the same as no risks). Hover over each icon for the detail. «Debut 🐣» = first profitable year. Rules of the game: small positions (2-3 %), full card + qualitative before touching anything, and years of patience with the ones you get right.",
     "⚠ EMPRESA CÍCLICA": "⚠ CYCLICAL COMPANY",
+    "✓ En seguimiento — quitar": "✓ On the watchlist — remove",
     "1A": "1Y",
     "3A": "3Y",
     "5A": "5Y",
@@ -372,6 +532,11 @@ const TEXTOS = {
     "ACCESOS": "ACCESS",
     "ACCIONES": "SHARES",
     "Actualiza precios": "Update prices",
+    "Actualizando…": "Updating…",
+    "Actualizar briefing": "Update briefing",
+    "Actualizar consenso": "Update consensus",
+    "Actualizar precios": "Update prices",
+    "Actualizar seguimiento": "Update watchlist",
     "ahora": "now",
     "Ajusta tu crecimiento estimado:": "Adjust your estimated growth:",
     "Ajustes": "Settings",
@@ -386,42 +551,66 @@ const TEXTOS = {
     "ANÁLISIS VALUE DIARIO": "DAILY VALUE ANALYSIS",
     "Analiza una empresa en la pestaña Análisis y pulsa «Añadir a seguimiento» en su ficha.": "Analyse a company in the Analysis tab and press «Add to watchlist» on its card.",
     "Analízala para tener una previsión.": "Analyse it to get a projection.",
+    "Analizando ": "Analysing ",
+    "Analizar": "Analyse",
     "Aplica el filtro Lynch —múltiplos máximos según crecimiento— y la proyección de rentabilidad esperada a 5 años.": "Applies the Lynch filter — maximum multiples by growth — and the 5-year expected return projection.",
     "Aún no hay briefing": "No briefing yet",
     "Aún no sigues ninguna empresa": "You are not watching any company yet",
-    "Avisar": "Announce",
-    "AVISOS": "WARNINGS",
+    "Avisar": "Post",
+    "AVISOS": "NOTICES",
     "Barre el mercado en busca de pequeñas que acaban de aprender a ganar dinero — y que aún cotizan como si no supieran.": "Sweeps the market for small companies that have just learned to make money — and still trade as if they had not.",
+    "BARRIDO · ": "SWEEP · ",
     "Beneficio neto TTM": "Net income TTM",
     "Briefing matinal": "Morning briefing",
     "BRUTO": "GROSS",
     "Buffett y Munger": "Buffett and Munger",
     "busca empresas en inflexión, los": "looks for companies at an inflection point, the",
     "Buscando las más castigadas del sector…": "Looking for the most punished in the sector…",
+    "Buscando…": "Searching…",
+    "Buscar cadena": "Find the chain",
+    "Buscar líderes": "Find leaders",
+    "Buscar promesas": "Find promises",
     "Cada barra cae el día que se publicó ese": "Each bar falls on the day that",
     "Cadena": "Chain",
+    "CADENA DE ": "CHAIN OF ",
     "Cadena de valor": "Value chain",
     "Caída de cada sector y mercado desde sus máximos de 52 semanas. Si el ETF no entra en tu plan de FMP, se aproxima con dos valores representativos (marcados con ≈). Cada escaneo cuesta ~40-60 consultas. Clic en una fila para desplegar las empresas más castigadas del sector.": "How far each sector and market has fallen from its 52-week high. If the ETF is not in your FMP plan, it is approximated with two representative stocks (marked with ≈). Each scan costs ~40-60 queries. Click a row to unfold the most punished companies in that sector.",
-    "CAP.": "MKT CAP",
+    "Calculando ": "Computing ",
+    "Calculando notas…": "Computing scores…",
+    "Calculando…": "Computing…",
+    "Calcular con noticias": "Compute with news",
+    "Calcular notas que falten": "Compute the missing scores",
+    "Calcular tendencia": "Compute the trend",
+    "Candidata seria: merece estudio en profundidad": "A serious candidate: worth studying in depth",
     "caracteres": "characters",
+    "Cargando…": "Loading…",
+    "Cargar gráfico": "Load the chart",
     "Cartera": "Portfolio",
     "CARTERA VIRTUAL · DESDE QUE CADA UNA ENTRÓ": "VIRTUAL PORTFOLIO · SINCE EACH ONE ENTERED",
+    "Cerrar": "Close",
     "Cerrar ficha": "Close card",
+    "Clic para ordenar por esta columna": "Click to sort by this column",
     "Clic para ordenar por lo que se ha movido hoy": "Click to sort by today's move",
     "COBRADO": "RECEIVED",
     "CÓMO VA LA CARTERA": "HOW THE PORTFOLIO IS DOING",
     "Compara los últimos 4 trimestres con los 4 anteriores — crecimiento de ventas, beneficio y EPS, evolución de márgenes — y muestra el detalle trimestre a trimestre para ver si la empresa acelera o se frena.": "Compares the last 4 quarters with the previous 4 — sales, profit and EPS growth, margin trend — and shows the quarter-by-quarter detail to see whether the company is accelerating or slowing down.",
     "COMPARATIVA CARA A CARA": "HEAD-TO-HEAD COMPARISON",
     "Completa ticker, número de acciones y precio de compra": "Fill in the ticker, number of shares and purchase price",
+    "Comprada hace muy poco: todavía no hay dos sesiones desde entonces.": "Bought very recently: there have not been two sessions since.",
     "comprueba nueve señales de que las cuentas mejoran respecto al año anterior; nació precisamente para distinguir, entre empresas baratas, las que se están recuperando de las trampas de valor. El": "checks nine signs that the accounts are improving on last year; it was born precisely to tell apart, among cheap companies, those recovering from the value traps. The",
     "Con": "With",
+    "Conectar": "Connect",
     "Consultado el": "Queried on",
+    "Consultando IBKR…": "Querying IBKR…",
+    "Consultando…": "Querying…",
+    "Consultar consenso": "Fetch the consensus",
     "contra": "against",
     "Contrastes independientes.": "Independent cross-checks.",
     "COPIA DE SEGURIDAD": "BACKUP",
     "Copiado": "Copied",
     "Copiar": "Copy",
     "COTIZACIÓN HISTÓRICA": "PRICE HISTORY",
+    "crec. esperado ": "expected growth ",
     "crecimiento anual, %": "annual growth, %",
     "CUAL.": "QUAL.",
     "CUÁNDO": "WHEN",
@@ -444,15 +633,19 @@ const TEXTOS = {
     "días": "days",
     "Dividendos cobrados": "Dividends received",
     "Dos avisos, para que el plazo se elija sabiendo lo que hace. El análisis cualitativo y el briefing miran noticias: con un plazo largo, de vez en cuando se leerá una «noticia» de hace días. Y el briefing lleva dentro la cartera de quien lo pide, así que solo se aprovecha entre dos personas cuyo universo de empresas sea idéntico; cuando eso pasa, lo que vuelve está hecho con los mismos datos que ya tenían las dos.": "Two warnings, so the window is chosen knowing what it does. The qualitative analysis and the briefing look at news: with a long window, now and then you will read a «news item» from days ago. And the briefing carries the requester's portfolio inside it, so it is only reused between two people whose universe of companies is identical; when that happens, what comes back was made with the same data both already had.",
+    "EDICIÓN DE HOY": "TODAY'S EDITION",
+    "ejercicio (moneda de la empresa)": "year (company's currency)",
     "El": "The",
     "El consenso de analistas solo está disponible vía FMP (tickers de EE. UU.)": "Analyst consensus is only available via FMP (US tickers)",
     "El detalle por empresas no está disponible para mercados fuera de EE. UU. con tu plan": "Company-level detail is not available for non-US markets on your plan",
     "El informe de IBKR cubre": "The IBKR report covers",
     "El método": "The method",
+    "el periodo pedido": "the requested period",
     "El porqué de las caídas, si son oportunidad o trampa, y qué empresas mirar dentro de los sectores castigados:": "Why the falls happened, whether they are an opportunity or a trap, and which companies to look at inside the punished sectors:",
     "El resultado lo calcula IBKR por orden de llegada (FIFO)": "The result is computed by IBKR on a first-in, first-out basis (FIFO)",
     "El tablón no contesta. Vuelve a entrar en la pestaña.": "The board is not answering. Open the tab again.",
     "El testigo no se puede volver a ver, aquí ni en ningún sitio. Si lo has perdido, o ha caducado, saca otro en IBKR y pégalo aquí: sustituye al que había, sin tener que desconectar nada.": "The token cannot be seen again, here or anywhere. If you have lost it, or it has expired, generate another one in IBKR and paste it here: it replaces the old one, with nothing to disconnect.",
+    "el trimestre anterior sale": "the previous quarter appears",
     "El Vivero necesita tu clave de FMP — guárdala en Ajustes": "The Nursery needs your FMP key — save it in Settings",
     "EMPRESA": "COMPANY",
     "EMPRESA · CLIC PARA FICHA": "COMPANY · CLICK FOR CARD",
@@ -464,9 +657,15 @@ const TEXTOS = {
     "En cíclicas, juzga el momento del ciclo y el beneficio medio de varios años, no solo los múltiplos de hoy.": "For cyclicals, judge the point in the cycle and the average profit over several years, not just today's multiples.",
     "En cuanto estén los históricos, aquí va la línea del resultado con el cero en lo que pagaste.": "As soon as the price history is in, the result line goes here, with zero set at what you paid.",
     "en el periodo": "in the period",
+    "EN EL SERVIDOR": "ON THE SERVER",
     "en seguimiento).": "on the watchlist).",
     "Enseñar qué hace la aplicación, paso a paso.": "Show what the application does, step by step.",
+    "Entre las dos últimas revisiones (": "Between the last two reviews (",
+    "entró hoy": "entered today",
+    "EPS por ": "EPS per ",
     "Escanea el mercado para ver qué sectores están en corrección o en pánico — de ahí sale la lista de la compra del value investor.": "Scans the market to see which sectors are in correction or in panic — that is where the value investor's shopping list comes from.",
+    "Escaneando…": "Scanning…",
+    "Escanear mercado": "Scan the market",
     "ESCANEO ·": "SCAN ·",
     "Escribe algo o pon una empresa.": "Write something or name a company.",
     "Escribe una empresa que lo esté petando y mira quién cobra por detrás.": "Type a company that is doing great and see who gets paid behind it.",
@@ -476,24 +675,34 @@ const TEXTOS = {
     "Estás leyendo la cuenta que tiene puesta el servidor, la de quien administra Delfos. El botón «Traer de IBKR» ya te funciona: no tienes que conectar nada.": "You are reading the account set on the server, the one belonging to whoever administers Delfos. The «Fetch from IBKR» button already works for you: there is nothing to connect.",
     "estima el riesgo de quiebra a dos años. Ninguno se calcula en bancos ni aseguradoras: sus componentes no significan lo mismo en un balance financiero.": "estimates bankruptcy risk over two years. Neither is computed for banks or insurers: their components do not mean the same thing on a financial balance sheet.",
     "Estima la probabilidad de quiebra a dos años. Por encima de 2,6, zona segura; por debajo de 1,1, peligro. Es la versión Z'', válida fuera de la industria pesada.": "Estimates the probability of bankruptcy within two years. Above 2.6, safe zone; below 1.1, danger. This is the Z'' version, valid outside heavy industry.",
+    "estreno 🐣": "debut 🐣",
     "Evolución del precio de la acción (cierres diarios) con rangos de 1 a 5 años. Cuesta una consulta a la fuente de datos.": "The share price over time (daily closes) with ranges from 1 to 5 years. Costs one query to the data source.",
+    "Explicar con noticias": "Explain with news",
     "F-SCORE DE PIOTROSKI · SOLIDEZ CONTABLE": "PIOTROSKI F-SCORE · ACCOUNTING STRENGTH",
     "Falta la clave de datos correspondiente en Ajustes": "The matching data key is missing in Settings",
     "FECHA ENTRADA": "ENTRY DATE",
     "Filtro de múltiplos ajustados al crecimiento": "Growth-adjusted multiples filter",
     "FMP solo ha devuelto un periodo con datos suficientes: con un punto no hay línea.": "FMP has only returned one period with enough data: one point makes no line.",
+    "Foso competitivo": "Competitive moat",
     "Generado con IA y noticias recientes": "Generated with AI and recent news",
+    "Generar briefing de hoy": "Generate today's briefing",
+    "Gestión y riesgos": "Management and risks",
     "GLOBAL": "OVERALL",
     "Guarda al menos una clave de datos (FMP o ROIC.ai) en Ajustes": "Save at least one data key (FMP or ROIC.ai) in Settings",
     "Guarda al menos una clave de datos en Ajustes": "Save at least one data key in Settings",
     "Guarda tu clave de FMP en Ajustes": "Save your FMP key in Settings",
     "Guarda tu clave de FMP en Ajustes para actualizar precios": "Save your FMP key in Settings to update prices",
     "guardando…": "saving…",
+    "Guardando…": "Saving…",
+    "Guardar el testigo": "Save the token",
+    "Hace falta más de una revisión para que haya señal": "More than one review is needed for a signal",
     "Hacen falta los dos. El": "Both are needed. The",
     "Hay posiciones en": "There are positions in",
     "Hay una versión más nueva publicada. Esta pestaña sigue con la anterior.": "A newer version has been published. This tab is still on the previous one.",
     "Herramienta de análisis personal. No constituye asesoramiento financiero. Metodología: Lynch (múltiplos ajustados al crecimiento), Buffett y Munger (calidad del negocio) y Graham (solvencia). Tus datos se guardan en tu cuenta del servidor de Delfos.": "A personal analysis tool. It does not constitute financial advice. Methodology: Lynch (growth-adjusted multiples), Buffett and Munger (business quality) and Graham (solvency). Your data is stored in your account on the Delfos server.",
+    "HISTORIAL DEL ÍNDICE": "INDEX HISTORY",
     "HOY": "TODAY",
+    "hoy, en curso": "today, in progress",
     "IBKR no ha devuelto ninguna posición en acciones.": "IBKR has not returned any stock positions.",
     "Idioma de la aplicación": "Application language",
     "Imprimir / PDF": "Print / PDF",
@@ -501,17 +710,25 @@ const TEXTOS = {
     "ÍNDICE CUALITATIVO · NEGOCIO Y NOTICIAS": "QUALITATIVE INDEX · BUSINESS AND NEWS",
     "ÍNDICE CUANTITATIVO · LOS NÚMEROS": "QUANTITATIVE INDEX · THE NUMBERS",
     "Índice cuantitativo.": "Quantitative index.",
+    "Interesante con reservas: vigilar precio y riesgos": "Interesting with reservations: watch price and risks",
     "invertido:": "invested:",
     "invertidos": "invested",
     "Investiga con IA el foso competitivo, el potencial del mercado/producto y las noticias recientes de la empresa y su sector, y lo convierte en nota.": "Uses AI to research the competitive moat, the market/product potential and recent news about the company and its sector, and turns it into a score.",
+    "investigando…": "researching…",
+    "Investigando…": "Researching…",
     "la cartera, el seguimiento y los análisis se guardan en tu cuenta del servidor de Delfos, y por eso los tienes igual desde cualquier ordenador. Este navegador conserva una copia para seguir funcionando sin conexión. Ningún otro usuario puede verlos; quien administra Delfos tiene acceso técnico al servidor, como en cualquier aplicación alojada. Las preguntas al modelo salen desde el servidor de Delfos, con su clave: tú no tienes que sacarte ninguna.": "your portfolio, watchlist and analyses are stored in your account on the Delfos server, which is why they look the same from any computer. This browser keeps a copy so it can keep working offline. No other user can see them; whoever administers Delfos has technical access to the server, as in any hosted application. Questions to the model go out from the Delfos server with its own key: you do not need to get one.",
+    "La franja tiene ": "The band holds ",
     "La ha escrito un modelo buscando en la web, así que puede incluir relaciones que no existen: cada empresa trae el porqué y la fuente para que puedas comprobarlo. Y la búsqueda web encuentra el consenso —lo que ya se está contando—, que suele ser lo que ya ha subido. Lo que separa una idea de un titular son los números, no la lista.": "It was written by a model searching the web, so it may include relationships that do not exist: each company comes with the reason and the source so you can check it. And a web search finds the consensus — what is already being said — which is usually what has already gone up. What separates an idea from a headline is the numbers, not the list.",
     "la línea roja es lo que pagaste · con las acciones que tienes hoy": "the red line is what you paid · with the shares you hold today",
+    "la moneda base de tu cuenta": "your account's base currency",
+    "la sección ": "the section ",
     "Las cifras están en": "The figures are in",
     "Las claves se cambian en Vercel, en las variables del proyecto:": "The keys are changed in Vercel, in the project's variables:",
     "LAS FUENTES — YA RESUELTAS": "THE SOURCES — ALREADY SORTED",
     "Las futuras grandes se compran en la inflexión, no en la IPO": "Tomorrow's giants are bought at the inflection point, not at the IPO",
     "Las palas y las que sirven a varias van primero: son las dos cosas que se vienen a buscar aquí. Quien depende de un solo cliente aguanta peor que quien le vende a todo el sector.": "The shovel-sellers and those serving several companies come first: they are the two things people come here for. Whoever depends on a single customer holds up worse than whoever sells to the whole sector.",
+    "las secciones ": "the sections ",
+    "Leyendo la prensa…": "Reading the press…",
     "Líderes": "Leaders",
     "Líderes · fuerza relativa (O'Neil)": "Leaders · relative strength (O'Neil)",
     "limpia": "clean",
@@ -526,11 +743,14 @@ const TEXTOS = {
     "marcada, además, Delfos sabrá cómo se llama la moneda de tu cuenta en vez de decir «la moneda base».": "ticked as well, Delfos will know the name of your account's currency instead of saying «the base currency».",
     "Margen bruto": "Gross margin",
     "Margen neto": "Net margin",
+    "MARGEN NETO": "NET MARGIN",
     "Margen operativo": "Operating margin",
+    "Mejor esperar o descartar por ahora": "Better to wait or set aside for now",
     "mejor:": "best:",
     "METODOLOGÍA Y FUENTES": "METHODOLOGY AND SOURCES",
     "MI CUENTA DE IBKR": "MY IBKR ACCOUNT",
     "Mide qué grandes valores llevan meses batiendo al índice de forma sostenida — el terreno de caza de la tendencia sólida.": "Measures which large caps have been beating the index steadily for months — the hunting ground of the solid trend.",
+    "Midiendo…": "Measuring…",
     "Mirad esta: el margen lleva seis trimestres subiendo y el precio no se ha enterado.": "Look at this one: the margin has been rising for six quarters and the price has not noticed.",
     "Necesitas la clave de FMP en Ajustes": "You need the FMP key in Settings",
     "NETO": "NET",
@@ -549,6 +769,7 @@ const TEXTOS = {
     "NOTA CUANT.": "QUANT. SCORE",
     "NOTA CUANTITATIVA": "QUANTITATIVE SCORE",
     "NOTA GLOBAL · 50 % NÚMEROS + 50 % NEGOCIO": "OVERALL SCORE · 50 % NUMBERS + 50 % BUSINESS",
+    "Noticias y tendencias": "News and trends",
     "Noticias, geopolítica, regulación y tendencias cruzadas con tu universo de inversión (": "News, geopolitics, regulation and trends crossed with your investment universe (",
     "Nueve comprobaciones sobre si las cuentas mejoran respecto al año anterior. Piotroski demostró que, entre empresas baratas, separa las que se están recuperando de las trampas de valor.": "Nine checks on whether the accounts are improving on last year. Piotroski showed that, among cheap companies, it separates those recovering from the value traps.",
     "Ordenadas de mayor a menor castigo. La nota se rellena al calcularla o al analizar la empresa.": "Sorted from most to least punished. The score is filled in when you compute it or analyse the company.",
@@ -561,12 +782,15 @@ const TEXTOS = {
     "peor:": "worst:",
     "PER": "P/E",
     "PER futuro (": "Forward P/E (",
+    "Pidiendo precios…": "Requesting prices…",
     "por fuerza sostenida": "by sustained strength",
+    "POR SEPARADO": "SEPARATELY",
     "posible pico de ciclo": "possible cycle peak",
     "posible valle de ciclo": "possible cycle trough",
     "posiciones,": "positions,",
     "Potencial": "Potential",
     "POTENCIAL A 5 AÑOS": "5-YEAR POTENTIAL",
+    "Potencial mercado/producto": "Market/product potential",
     "Potencial según analistas": "Potential per analysts",
     "PRECIO": "PRICE",
     "precio a 5 años": "5-year price",
@@ -580,6 +804,9 @@ const TEXTOS = {
     "Precio objetivo medio con su rango, recomendación agregada (comprar / mantener / vender) y PER-PEG sobre el beneficio esperado del próximo ejercicio. Dos o tres consultas a FMP; disponible para tickers de EE. UU.": "Average target price with its range, aggregate recommendation (buy / hold / sell) and P/E-PEG on next year's expected earnings. Two or three FMP queries; available for US tickers.",
     "PROYECCIÓN A 5 AÑOS · RENTABILIDAD ESPERADA": "5-YEAR PROJECTION · EXPECTED RETURN",
     "Proyección a 5 años · rentabilidad esperada.": "5-year projection · expected return.",
+    "Publicando…": "Posting…",
+    "Publicar": "Post",
+    "Pulsa «Actualizar precios» para traer el histórico.": "Press «Update prices» to fetch the history.",
     "Pulsa «Generar briefing de hoy» para que analice las noticias de las últimas horas.": "Press «Generate today's briefing» so it analyses the last few hours of news.",
     "QUÉ HA PASADO": "WHAT HAPPENED",
     "QUÉ PUBLICO SIN DECIRLO": "WHAT I POST WITHOUT SAYING SO",
@@ -592,13 +819,18 @@ const TEXTOS = {
     "rastrea desplomes, en la línea del «punto de máximo pesimismo» de": "tracks crashes, in the spirit of the «point of maximum pessimism» of",
     "REALIZADO": "REALISED",
     "Reanaliza tu watchlist, guarda el historial de nota y precio, y marca la señal value clásica: la nota sube mientras el precio baja. Clic en una fila abre su ficha. Cuesta ~6 consultas por empresa.": "Re-analyses your watchlist, stores the history of score and price, and flags the classic value signal: the score rising while the price falls. Clicking a row opens its card. Costs ~6 queries per company.",
+    "Recalcular": "Recompute",
     "Recargar": "Reload",
     "Recomendación": "Recommendation",
     "RECOMENDACIÓN (Wall Street)": "RECOMMENDATION (Wall Street)",
     "Reconstruido con los ratios publicados de cada": "Rebuilt from the published ratios of each",
+    "Reconstruyendo…": "Rebuilding…",
     "Recuperar de un archivo": "Restore from a file",
+    "Reescanear": "Rescan",
     "Registra tus compras; las compras repetidas del mismo ticker promedian el precio.": "Record your purchases; repeated purchases of the same ticker average the price.",
     "Registrar compra": "Record purchase",
+    "Rehacer análisis": "Redo the analysis",
+    "Rehaciendo…": "Redoing…",
     "Rendimiento contra el S&P 500 a 1, 3, 6 y 12 meses, en percentiles 0-99 dentro de las ~120 grandes de EE. UU. La fórmula «tendencia sólida» pondera el largo plazo (6M y 1A al 40 %). Cada escaneo cuesta ~120 consultas y tarda un minuto.": "Performance against the S&P 500 over 1, 3, 6 and 12 months, in 0-99 percentiles within the ~120 US large caps. The «solid trend» formula weights the long term (6M and 1Y at 40 %). Each scan costs ~120 queries and takes a minute.",
     "RENT. 12M": "RET. 12M",
     "RENT. VIRTUAL": "VIRTUAL RET.",
@@ -622,9 +854,13 @@ const TEXTOS = {
     "Si has vendido o cobrado algo en ese periodo, lo que falta está en la consulta Flex de IBKR:": "If you sold or received anything in that period, what is missing is in the IBKR Flex query:",
     "Sin datos suficientes para puntuar.": "Not enough data to score.",
     "Sin detalle disponible.": "No detail available.",
+    "Sin el histórico de precios: las barras van en su fecha, pero no hay línea contra la que leerlas.": "Without the price history: the bars sit on their date, but there is no line to read them against.",
+    "sin entrada": "no entry",
     "Sin historial: añádela a Seguimiento para guardar su nota y su precio.": "No history: add it to the Watchlist to store its score and price.",
     "Sin posiciones todavía. Registra tu primera compra arriba.": "No positions yet. Record your first purchase above.",
     "Small y mid caps de EE. UU. (1.000–30.000 M$) en su punto de inflexión: beneficio positivo creciendo >20 % anual o recién estrenado, ventas creciendo, y el crecimiento aún barato (PEG). Barre la franja por tramos de capitalización —no una muestra— y cada pasada mira las cuentas de hasta 260 empresas, continuando por donde se quedó la anterior. Tarda un par de minutos.": "US small and mid caps ($1,000–30,000 M) at their inflection point: positive profit growing >20 % a year or newly achieved, sales growing, and the growth still cheap (PEG). It sweeps the band in market-cap slices — not a sample — and each pass looks at the accounts of up to 260 companies, continuing where the previous one stopped. Takes a couple of minutes.",
+    "SOBRE EL PRECIO": "OVER THE PRICE",
+    "SOLO AQUÍ": "ONLY HERE",
     "Solo hay datos parciales del año anterior: faltan las comparaciones interanuales, pero los trimestres recientes sí se muestran.": "Only partial data for the previous year: the year-on-year comparisons are missing, but the recent quarters are shown.",
     "son ≈": "are ≈",
     "Su beneficio actual es": "Its current profit is",
@@ -640,20 +876,28 @@ const TEXTOS = {
     "TIR 5 años": "IRR 5 years",
     "TIR ANUAL ESTIMADA (5A)": "ESTIMATED ANNUAL IRR (5Y)",
     "Todavía no hay nada. Lo primero que se publique sale aquí.": "Nothing here yet. The first thing posted will show up here.",
+    "todavía no hay tanto historial": "there is not that much history yet",
     "Todo": "All",
     "Todo nace apagado. Lo automático dice la empresa y lo que ha pasado, nunca cuántas acciones ni a qué precio: eso es de cada uno. Y lo publicado se puede quitar, pero quitarlo no hace que nadie lo deje de haber leído.": "Everything starts switched off. The automatic posts say the company and what happened, never how many shares or at what price: that is each person's own. And anything posted can be removed, but removing it does not make anyone un-read it.",
     "Todos los sectores": "All sectors",
+    "Traer de IBKR": "Fetch from IBKR",
     "Tu plan de FMP no incluye datos trimestrales: la comparación es entre los dos últimos ejercicios anuales y las barras muestran años.": "Your FMP plan does not include quarterly data: the comparison is between the last two annual periods and the bars show years.",
     "Tus datos:": "Your data:",
+    "ÚLTIMA EDICIÓN": "LAST EDITION",
+    "ÚLTIMOS EJERCICIOS": "LAST FULL YEARS",
+    "ÚLTIMOS TRIMESTRES": "LAST QUARTERS",
     "Un archivo con todo lo tuyo: la cartera, el seguimiento, los análisis y el historial. Al recuperarlo no se borra nada de lo que ya tengas, se junta.": "A file with everything of yours: the portfolio, the watchlist, the analyses and the history. Restoring it deletes nothing you already have — it merges.",
     "Una respuesta ya hecha vale": "An answer already given is good for",
     "VALOR": "VALUE",
     "VARA DE MEDIR ADAPTADA": "ADAPTED YARDSTICK",
     "vender/quitar": "sell/remove",
     "VENTAS": "SALES",
+    "Ventas por ": "Sales per ",
     "Ventas TTM": "Sales TTM",
     "Ventas y dividendos": "Sales and dividends",
     "VER": "VIEW",
+    "Ver (2 consultas)": "View (2 queries)",
+    "Ver más de ": "See more from ",
     "VEREDICTO": "VERDICT",
     "Vivero": "Nursery",
     "Vivero de promesas": "Nursery of promises",
@@ -665,8 +909,11 @@ const TEXTOS = {
     "y trae las dos secciones: en ese periodo no has vendido nada ni has cobrado ningún dividendo.": "and it brings both sections: in that period you have not sold anything nor received any dividend.",
     "ya la sigues": "already watching",
     "Z-SCORE DE ALTMAN · RIESGO DE QUIEBRA": "ALTMAN Z-SCORE · BANKRUPTCY RISK",
+    "ZONA DE PELIGRO": "DANGER ZONE",
+    "ZONA GRIS": "GREY ZONE",
+    "ZONA SEGURA": "SAFE ZONE",
   },
-};
+};;
 
 const IDIOMAS = [["ca", "Català"], ["es", "Castellano"], ["en", "English"]];
 const LOCALES = { ca: "ca-ES", es: "es-ES", en: "en-GB" };
@@ -2008,7 +2255,7 @@ function Contrastes({ a }) {
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginTop: 4 }}>
             <span style={{ fontFamily: fontDisplay, fontSize: 34, fontWeight: 700, color: colZ, lineHeight: 1.2 }}>{fmt.num(z.z)}</span>
             <span style={{ fontFamily: fontData, fontSize: 11, letterSpacing: 1, color: colZ }}>
-              {z.zona === "segura" ? "ZONA SEGURA" : z.zona === "gris" ? "ZONA GRIS" : "ZONA DE PELIGRO"}
+              {z.zona === "segura" ? T("ZONA SEGURA") : z.zona === "gris" ? T("ZONA GRIS") : T("ZONA DE PELIGRO")}
             </span>
           </div>
           <p style={{ fontSize: 11.5, color: C.tintaSuave, margin: "8px 0 0", lineHeight: 1.5 }}>
@@ -2048,11 +2295,11 @@ function Indices({ actual, onCalcular, calculando, serie, pidiendoSerie, onPedir
                 <span style={{ fontFamily: fontData, fontSize: 10, letterSpacing: 1, color: C.tintaSuave }}>
                   {/* Lo que haya salido. Cuatro puntos de un año y cinco de cinco
                       años no se leen igual, así que el rótulo lo dice. */}
-                  {serie && serie.length && serie[0].periodo === "quarter" ? "ÚLTIMOS TRIMESTRES" : serie && serie.length ? "ÚLTIMOS EJERCICIOS" : "HISTORIAL DEL ÍNDICE"}
+                  {serie && serie.length && serie[0].periodo === "quarter" ? T("ÚLTIMOS TRIMESTRES") : serie && serie.length ? T("ÚLTIMOS EJERCICIOS") : T("HISTORIAL DEL ÍNDICE")}
                 </span>
                 {!serie && (
                   <Boton pequeno secundario onClick={onPedirSerie} deshabilitado={pidiendoSerie}>
-                    {pidiendoSerie ? "Reconstruyendo…" : "Ver (2 consultas)"}
+                    {pidiendoSerie ? T("Reconstruyendo…") : T("Ver (2 consultas)")}
                   </Boton>
                 )}
               </div>
@@ -2103,10 +2350,10 @@ function Indices({ actual, onCalcular, calculando, serie, pidiendoSerie, onPedir
               {cual.nota}<span style={{ fontSize: 16, color: C.tintaSuave }}> / 100</span>
             </div>
             <div style={{ marginTop: 8 }}>
-              <Barrita nombre="Foso competitivo" nota={(cual.foso || 0) * 10} />
-              <Barrita nombre="Potencial mercado/producto" nota={(cual.potencial || 0) * 10} />
-              <Barrita nombre="Noticias y tendencias" nota={(cual.vientos || 0) * 10} />
-              <Barrita nombre="Gestión y riesgos" nota={(cual.gestionRiesgos || 0) * 10} />
+              <Barrita nombre={T("Foso competitivo")} nota={(cual.foso || 0) * 10} />
+              <Barrita nombre={T("Potencial mercado/producto")} nota={(cual.potencial || 0) * 10} />
+              <Barrita nombre={T("Noticias y tendencias")} nota={(cual.vientos || 0) * 10} />
+              <Barrita nombre={T("Gestión y riesgos")} nota={(cual.gestionRiesgos || 0) * 10} />
             </div>
             <p style={{ fontSize: 13, lineHeight: 1.55, margin: "10px 0 8px" }}>{cual.resumen}</p>
             {(cual.positivo || []).map((x, i) => (
@@ -2121,10 +2368,10 @@ function Indices({ actual, onCalcular, calculando, serie, pidiendoSerie, onPedir
                 {cual.fecha ? " · " + new Date(cual.fecha).toLocaleDateString(LOCALE) + " " + new Date(cual.fecha).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }) : ""}
                 {/* De dónde ha salido: preguntar cuesta, y quien lee tiene
                     derecho a saber que esto ya estaba hecho. */}
-                {cual.compartida ? " · ya estaba hecho" : ""}
+                {cual.compartida ? T(" · ya estaba hecho") : ""}
               </span>
               <button onClick={function () { onCalcular(true); }} disabled={calculando} style={{ background: "none", border: "none", color: C.tintaSuave, cursor: "pointer", fontSize: 11, textDecoration: "underline" }}>
-                {calculando ? "investigando…" : "recalcular"}
+                {calculando ? T("investigando…") : "recalcular"}
               </button>
             </div>
           </div>
@@ -2133,7 +2380,7 @@ function Indices({ actual, onCalcular, calculando, serie, pidiendoSerie, onPedir
             <p style={{ fontSize: 12, color: C.tintaSuave, margin: "0 0 10px", lineHeight: 1.5 }}>
              {T("Investiga con IA el foso competitivo, el potencial del mercado/producto y las noticias recientes de la empresa y su sector, y lo convierte en nota.")}
             </p>
-            <Boton pequeno onClick={function () { onCalcular(false); }} deshabilitado={calculando}>{calculando ? "Investigando…" : "Calcular con noticias"}</Boton>
+            <Boton pequeno onClick={function () { onCalcular(false); }} deshabilitado={calculando}>{calculando ? T("Investigando…") : T("Calcular con noticias")}</Boton>
           </div>
         )}
       </div>
@@ -2141,7 +2388,7 @@ function Indices({ actual, onCalcular, calculando, serie, pidiendoSerie, onPedir
         <div style={{ width: "100%", boxSizing: "border-box", background: C.tinta, color: C.papel, borderRadius: 6, padding: "10px 16px", display: "flex", alignItems: "baseline", gap: 14, flexWrap: "wrap" }}>
           <span style={{ fontFamily: fontData, fontSize: 11, letterSpacing: 1 }}>{T("NOTA GLOBAL · 50 % NÚMEROS + 50 % NEGOCIO")}</span>
           <span style={{ fontFamily: fontDisplay, fontSize: 26, fontWeight: 700 }}>{global} / 100</span>
-          <span style={{ fontSize: 12, opacity: 0.85 }}>{global >= 70 ? "Candidata seria: merece estudio en profundidad" : global >= 45 ? "Interesante con reservas: vigilar precio y riesgos" : "Mejor esperar o descartar por ahora"}</span>
+          <span style={{ fontSize: 12, opacity: 0.85 }}>{global >= 70 ? T("Candidata seria: merece estudio en profundidad") : global >= 45 ? T("Interesante con reservas: vigilar precio y riesgos") : T("Mejor esperar o descartar por ahora")}</span>
         </div>
       )}
     </div>
@@ -2820,7 +3067,7 @@ function CruceDeTrimestres({ tnd }) {
           return (
             <button key={v.etiqueta} type="button" disabled={!puede}
               onClick={function () { setVentana(v.etiqueta); }}
-              title={puede ? null : "todavía no hay tanto historial"}
+              title={puede ? null : T("todavía no hay tanto historial")}
               style={{
                 fontFamily: fontData, fontSize: 10, letterSpacing: 0.5,
                 padding: "3px 9px", borderRadius: 2,
@@ -2860,12 +3107,12 @@ function CruceDeTrimestres({ tnd }) {
         </div>
       ) : (
         <p style={{ fontSize: 11, color: C.laton, margin: "6px 0 0" }}>
-          {tnd.porQueSinPrecios || "Sin el histórico de precios: las barras van en su fecha, pero no hay línea contra la que leerlas."}
+          {tnd.porQueSinPrecios || T("Sin el histórico de precios: las barras van en su fecha, pero no hay línea contra la que leerlas.")}
         </p>
       )}
 
       {fila("VENTAS", tnd.ventasSerie, "cap")}
-      {fila("MARGEN NETO", tnd.margenSerie, "pct")}
+      {fila(T("MARGEN NETO"), tnd.margenSerie, "pct")}
       {fila("BPA", tnd.epsSerie, "num")}
 
       <div style={{ position: "relative", height: 16, marginTop: 2 }}>
@@ -2876,8 +3123,8 @@ function CruceDeTrimestres({ tnd }) {
 
       <p style={{ fontSize: 11, color: C.tintaSuave, margin: "8px 0 0", lineHeight: 1.5 }}>
        {T("Cada barra cae el día que se publicó ese")} {tnd.modo === "anual" ? "ejercicio" : "trimestre"}{T(", no el día que cerró: entre los dos hay hasta dos meses, y el precio solo puede reaccionar al segundo.")}
-        {!cabenCifras && " Con tantos a la vez las cifras no caben: pasa por encima de una barra para verla."}
-        {trimestresHuerfanos > 0 && " La fuente no tiene precio antes del " + new Date(precioEmpieza).toLocaleDateString(LOCALE) + ", así que " + (trimestresHuerfanos === 1 ? "el trimestre anterior sale" : "los " + trimestresHuerfanos + " trimestres anteriores salen") + " sin línea encima: suele ser que la empresa todavía no cotizaba."}
+        {!cabenCifras && T(" Con tantos a la vez las cifras no caben: pasa por encima de una barra para verla.")}
+        {trimestresHuerfanos > 0 && T(" La fuente no tiene precio antes del ") + new Date(precioEmpieza).toLocaleDateString(LOCALE) + ", así que " + (trimestresHuerfanos === 1 ? T("el trimestre anterior sale") : "los " + trimestresHuerfanos + T(" trimestres anteriores salen")) + T(" sin línea encima: suele ser que la empresa todavía no cotizaba.")}
         {sinPublicar > 0 && " De " + sinPublicar + (sinPublicar === 1 ? " no viene la fecha de publicación, así que esa va en el cierre del periodo y está a la izquierda de donde el mercado se enteró." : " no viene la fecha de publicación, así que esas van en el cierre del periodo y están a la izquierda de donde el mercado se enteró.")}
       </p>
     </div>
@@ -2914,7 +3161,7 @@ function Tendencia({ actual, onCalcular, calculando }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>{T("TENDENCIA · ÚLTIMOS 12 MESES VS 12 ANTERIORES")}</div>
         <Boton pequeno secundario onClick={onCalcular} deshabilitado={calculando}>
-          {calculando ? "Calculando…" : tnd ? "Recalcular" : "Calcular tendencia"}
+          {calculando ? T("Calculando…") : tnd ? T("Recalcular") : T("Calcular tendencia")}
         </Boton>
       </div>
       {tnd ? (
@@ -2943,7 +3190,7 @@ function Tendencia({ actual, onCalcular, calculando }) {
               sin nada. */}
           {puedeCruce && (
             <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 10 }}>
-              {[["precio", "SOBRE EL PRECIO"], ["sueltas", "POR SEPARADO"]].map(function (par) {
+              {[["precio", T("SOBRE EL PRECIO")], ["sueltas", T("POR SEPARADO")]].map(function (par) {
                 const activa = vista === par[0];
                 return (
                   <button key={par[0]} type="button" onClick={function () { setVista(par[0]); }}
@@ -2964,8 +3211,8 @@ function Tendencia({ actual, onCalcular, calculando }) {
             <CruceDeTrimestres tnd={tnd} />
           ) : (
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
-              <Barras titulo={"Ventas por " + (tnd.modo === "anual" ? "ejercicio (moneda de la empresa)" : "trimestre")} serie={ultimas(tnd.ventasSerie)} etiquetas={ultimas(tnd.trimestres)} formato="cap" />
-              <Barras titulo={"EPS por " + (tnd.modo === "anual" ? "ejercicio" : "trimestre")} serie={ultimas(tnd.epsSerie)} etiquetas={ultimas(tnd.trimestres)} formato="num" />
+              <Barras titulo={T("Ventas por ") + (tnd.modo === "anual" ? T("ejercicio (moneda de la empresa)") : "trimestre")} serie={ultimas(tnd.ventasSerie)} etiquetas={ultimas(tnd.trimestres)} formato="cap" />
+              <Barras titulo={T("EPS por ") + (tnd.modo === "anual" ? "ejercicio" : "trimestre")} serie={ultimas(tnd.epsSerie)} etiquetas={ultimas(tnd.trimestres)} formato="num" />
             </div>
           )}
         </div>
@@ -3314,7 +3561,7 @@ function PanelPrecios({ actual, apiKey, roicKey, setAviso }) {
     <div style={{ marginTop: 12, background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "14px 16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>{T("COTIZACIÓN HISTÓRICA")}</div>
-        {!serie && <Boton pequeno secundario onClick={cargar} deshabilitado={cargando}>{cargando ? "Cargando…" : "Cargar gráfico"}</Boton>}
+        {!serie && <Boton pequeno secundario onClick={cargar} deshabilitado={cargando}>{cargando ? T("Cargando…") : T("Cargar gráfico")}</Boton>}
       </div>
       {serie ? (
         <GraficoPrecio serie={serie} moneda={actual.moneda} />
@@ -3525,7 +3772,7 @@ function Radar({ apiKey, roicKey, analisis, setAnalisis, abrirAnalisis, anthropi
            {T("Caída de cada sector y mercado desde sus máximos de 52 semanas. Si el ETF no entra en tu plan de FMP, se aproxima con dos valores representativos (marcados con ≈). Cada escaneo cuesta ~40-60 consultas. Clic en una fila para desplegar las empresas más castigadas del sector.")}
           </p>
         </div>
-        <Boton onClick={escanear} deshabilitado={escaneando}>{escaneando ? "Escaneando…" : radar ? "Reescanear" : "Escanear mercado"}</Boton>
+        <Boton onClick={escanear} deshabilitado={escaneando}>{escaneando ? T("Escaneando…") : radar ? T("Reescanear") : T("Escanear mercado")}</Boton>
       </div>
 
       {radar && radar.filas ? (
@@ -3567,7 +3814,7 @@ function Radar({ apiKey, roicKey, analisis, setAnalisis, abrirAnalisis, anthropi
 
           <div style={{ marginTop: 14, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             <span style={{ fontSize: 12, color: C.tintaSuave }}>{T("El porqué de las caídas, si son oportunidad o trampa, y qué empresas mirar dentro de los sectores castigados:")}</span>
-            <Boton secundario onClick={analizarIA} deshabilitado={analizando}>{analizando ? "Investigando…" : "Explicar con noticias"}</Boton>
+            <Boton secundario onClick={analizarIA} deshabilitado={analizando}>{analizando ? T("Investigando…") : T("Explicar con noticias")}</Boton>
           </div>
 
           {radar.analisis && (
@@ -3800,12 +4047,12 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <Boton onClick={actualizar} deshabilitado={actualizando || !watchlist.length}>
-            {actualizando ? "Analizando " + progreso : "Actualizar seguimiento"}
+            {actualizando ? T("Analizando ") + progreso : T("Actualizar seguimiento")}
           </Boton>
           {/* Mirar el precio no es revisar: una consulta por empresa en vez de
               seis, y no toca el historial ni las notas. */}
           <Boton secundario onClick={function () { traerPrecios(true); }} deshabilitado={pidiendoPrecios || !watchlist.length || !apiKey}>
-            {pidiendoPrecios ? "Pidiendo precios…" : "Actualizar precios"}
+            {pidiendoPrecios ? T("Pidiendo precios…") : T("Actualizar precios")}
           </Boton>
           {filas.length > 0 && (
             <Boton secundario onClick={function () { generarInformeSeguimiento(filasVista, cartera); }}>
@@ -3850,7 +4097,7 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
 
       {senales.length > 0 && (
         <div style={{ background: C.verdeClaro, border: "1.5px solid " + C.verde, borderRadius: 6, padding: "10px 14px", margin: "10px 0", fontSize: 13, color: C.verde, fontWeight: 600 }}>
-          {senales.length === 1 ? "1 señal value detectada: " : senales.length + " señales value detectadas: "}
+          {senales.length === 1 ? "1 señal value detectada: " : senales.length + T(" señales value detectadas: ")}
           {senales.map(function (f) { return f.t; }).join(", ")} {T("— merecen ficha completa en Análisis.")}
         </div>
       )}
@@ -3908,7 +4155,7 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
                                 {dias[f.t].slice().reverse().map(function (d, i, todos) {
                                   return (
                                     <span key={i}
-                                      title={(d.enCurso ? "hoy, en curso" : new Date(d.cuando).toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "short" })) + ": " + (d.pct >= 0 ? "+" : "") + fmt.num(d.pct, 2) + "%" + (d.de != null && d.a != null ? " · de " + fmt.num(d.de) + " a " + fmt.num(d.a) : "")}
+                                      title={(d.enCurso ? T("hoy, en curso") : new Date(d.cuando).toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "short" })) + ": " + (d.pct >= 0 ? "+" : "") + fmt.num(d.pct, 2) + "%" + (d.de != null && d.a != null ? " · de " + fmt.num(d.de) + " a " + fmt.num(d.a) : "")}
                                       style={{ color: d.pct >= 0 ? C.verde : C.rojo, marginLeft: i ? 6 : 0, fontWeight: i === todos.length - 1 ? 700 : 400 }}>
                                       {d.pct >= 0 ? "+" : ""}{fmt.num(d.pct, 1)}
                                     </span>
@@ -3930,12 +4177,12 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
                         ) : "—"}
                       </td>
                       <td style={{ padding: "9px 9px", textAlign: "right", fontFamily: fontData, fontSize: 11, color: C.tintaSuave, whiteSpace: "nowrap" }}>
-                        {f.entrada ? new Date(f.entrada.fecha).toLocaleDateString(LOCALE) : "sin entrada"}
+                        {f.entrada ? new Date(f.entrada.fecha).toLocaleDateString(LOCALE) : T("sin entrada")}
                       </td>
                       <td style={{ padding: "9px 9px", textAlign: "right", fontFamily: fontData }}>
                         {f.desdeEntrada == null ? (
                           <span style={{ color: C.tintaSuave, fontSize: 11 }}>
-                            {f.entrada ? "entró hoy" : "—"}
+                            {f.entrada ? T("entró hoy") : "—"}
                           </span>
                         ) : (
                           <span>
@@ -3951,7 +4198,7 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
                       <td style={{ padding: "9px 9px", textAlign: "right" }}>
                         {/* La forma de la nota a lo largo de las revisiones. Se abre
                             para ver los puntos con su fecha. */}
-                        <button onClick={function (ev) { ev.stopPropagation(); abrirCerrar(f.t); }} title={f.hist.length + " revisiones"}
+                        <button onClick={function (ev) { ev.stopPropagation(); abrirCerrar(f.t); }} title={f.hist.length + T(" revisiones")}
                           style={{ background: "none", border: "none", padding: 0, cursor: f.hist.length > 1 ? "pointer" : "default", display: "inline-flex", alignItems: "center", gap: 6 }}>
                           <Chispa valores={f.hist.map(function (h) { return h.nota; }).filter(function (n) { return n != null; })} />
                           {f.hist.length > 1 ? <span style={{ fontSize: 10, color: C.tintaSuave, fontFamily: fontData }}>{f.hist.length}</span> : null}
@@ -3963,13 +4210,13 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
                           veces que se pulsó «Actualizar seguimiento».
                       */}
                       <td title={f.ant && f.ult
-                        ? "Entre las dos últimas revisiones (" +
+                        ? T("Entre las dos últimas revisiones (") +
                           new Date(f.ant.fecha).toLocaleDateString(LOCALE) + " → " + new Date(f.ult.fecha).toLocaleDateString(LOCALE) + "): " +
                           "nota " + (f.ant.nota != null ? f.ant.nota : "n/d") + " → " + (f.ult.nota != null ? f.ult.nota : "n/d") +
                           (f.ant.precio && f.ult.precio
                             ? " · precio " + fmt.num(f.ant.precio) + " → " + fmt.num(f.ult.precio) + " (" + (dPrecio >= 0 ? "+" : "") + fmt.pct(dPrecio) + ")"
                             : "")
-                        : "Hace falta más de una revisión para que haya señal"}
+                        : T("Hace falta más de una revisión para que haya señal")}
                         style={{ padding: "9px 9px", textAlign: "right", fontFamily: fontData, fontSize: 11, fontWeight: 700, color: f.senal ? f.senal.color : C.tintaSuave }}>
                         {f.senal ? f.senal.texto : "—"}
                       </td>
@@ -4177,7 +4424,7 @@ function FilaRadar({ f, abierta, alPulsar, cargando, calculando, alCalcularNotas
                 <div style={{ marginTop: 8, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                   <span style={{ fontSize: 11, color: C.tintaSuave }}>{T("Ordenadas de mayor a menor castigo. La nota se rellena al calcularla o al analizar la empresa.")}</span>
                   <Boton pequeno secundario onClick={function (ev) { ev.stopPropagation(); alCalcularNotas(); }} deshabilitado={calculando}>
-                    {calculando ? "Calculando notas…" : "Calcular notas que falten"}
+                    {calculando ? T("Calculando notas…") : T("Calcular notas que falten")}
                   </Boton>
                 </div>
               </div>
@@ -4328,7 +4575,7 @@ function ProyeccionPanel({ a }) {
   return (
     <div style={{ marginTop: 20, background: val ? C.verdeClaro : C.blanco, border: val ? "1px solid " + C.verde + "33" : "1px dashed " + C.linea, borderRadius: 6, padding: "14px 18px" }}>
       <div style={{ fontFamily: fontData, fontSize: 11, color: val ? C.verde : C.tintaSuave, letterSpacing: 1, marginBottom: 8 }}>
-       {T("PROYECCIÓN A 5 AÑOS · RENTABILIDAD ESPERADA")}{manual ? " · CON TU ESTIMACIÓN" : ""}
+       {T("PROYECCIÓN A 5 AÑOS · RENTABILIDAD ESPERADA")}{manual ? T(" · CON TU ESTIMACIÓN") : ""}
       </div>
       {val ? (
         <div>
@@ -4351,7 +4598,7 @@ function ProyeccionPanel({ a }) {
             </div>
           </div>
           <div style={{ fontSize: 11, color: C.tintaSuave, marginTop: 8 }}>
-           {T("Supuestos: crecimiento del EPS al")} {fmt.pct(val.g)}{manual ? " — estimación tuya, no del histórico" : " (histórico, con tope prudente del 25 %)"} {T("y PER objetivo de")} {fmt.num(val.perObjetivo, 0)}{T(". Incluye dividendo.")}
+           {T("Supuestos: crecimiento del EPS al")} {fmt.pct(val.g)}{manual ? T(" — estimación tuya, no del histórico") : T(" (histórico, con tope prudente del 25 %)")} {T("y PER objetivo de")} {fmt.num(val.perObjetivo, 0)}{T(". Incluye dividendo.")}
           </div>
           {manual && (
             <div style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -4789,7 +5036,7 @@ function Cadena({ apiKey, roicKey, anthropicKey, analisis, setAnalisis, cadena, 
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <Campo valor={deQuien} onChange={setDeQuien} placeholder={T("Tesla, Nvidia")} ancho={220} onEnter={buscar} />
-          <Boton onClick={buscar} deshabilitado={buscando || calculando}>{buscando ? "Buscando…" : "Buscar cadena"}</Boton>
+          <Boton onClick={buscar} deshabilitado={buscando || calculando}>{buscando ? T("Buscando…") : T("Buscar cadena")}</Boton>
         </div>
       </div>
 
@@ -4805,10 +5052,10 @@ function Cadena({ apiKey, roicKey, anthropicKey, analisis, setAnalisis, cadena, 
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, margin: "10px 0 8px" }}>
             <span style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave }}>
-              {"CADENA DE " + cadena.de.toUpperCase() + " · " + new Date(cadena.fecha).toLocaleString(LOCALE) + " · " + cadena.empresas.length + " empresas"}
+              {T("CADENA DE ") + cadena.de.toUpperCase() + " · " + new Date(cadena.fecha).toLocaleString(LOCALE) + " · " + cadena.empresas.length + T(" empresas")}
             </span>
             <Boton pequeno secundario onClick={calcularNotas} deshabilitado={calculando || buscando}>
-              {calculando ? "Calculando " + progreso : "Calcular notas que falten"}
+              {calculando ? T("Calculando ") + progreso : T("Calcular notas que falten")}
             </Boton>
           </div>
 
@@ -4855,7 +5102,7 @@ function Cadena({ apiKey, roicKey, anthropicKey, analisis, setAnalisis, cadena, 
                             ev.stopPropagation();
                             if (enSeguimiento) return;
                             seguir(f.ticker, f.a);
-                            setAviso(f.ticker + " añadida al seguimiento");
+                            setAviso(f.ticker + T(" añadida al seguimiento"));
                           }} style={{ background: "none", border: "none", color: enSeguimiento ? C.tintaSuave : C.verde, cursor: enSeguimiento ? "default" : "pointer", fontSize: 12 }}>
                             {enSeguimiento ? "en seguimiento" : "seguir"}
                           </button>
@@ -4977,7 +5224,7 @@ function Vivero({ apiKey, roicKey, analisis, setAnalisis, vivero, setVivero, set
             <option value="">{T("Todos los sectores")}</option>
             {SECTORES_VIVERO.map(function (s) { return <option key={s} value={s}>{s}</option>; })}
           </select>
-          <Boton onClick={buscar} deshabilitado={buscando || calculandoNotas}>{buscando ? (progreso || "Buscando…") : "Buscar promesas"}</Boton>
+          <Boton onClick={buscar} deshabilitado={buscando || calculandoNotas}>{buscando ? (progreso || T("Buscando…")) : T("Buscar promesas")}</Boton>
         </div>
       </div>
 
@@ -4985,24 +5232,24 @@ function Vivero({ apiKey, roicKey, analisis, setAnalisis, vivero, setVivero, set
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, margin: "10px 0 6px" }}>
             <span style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave }}>
-              {"BARRIDO · " + new Date(vivero.fecha).toLocaleString(LOCALE) +
-                (vivero.sector ? " · sector: " + vivero.sector : " · todos los sectores") +
+              {T("BARRIDO · ") + new Date(vivero.fecha).toLocaleString(LOCALE) +
+                (vivero.sector ? T(" · sector: ") + vivero.sector : T(" · todos los sectores")) +
                 (vivero.universo
-                  ? " · miradas " + vivero.miradas + " de " + vivero.universo +
-                    " (desde la nº " + (vivero.desde + 1) + ")"
+                  ? T(" · miradas ") + vivero.miradas + " de " + vivero.universo +
+                    T(" (desde la nº ") + (vivero.desde + 1) + ")"
                   : "") +
-                " · " + vivero.candidatas.length + " candidatas"}
+                " · " + vivero.candidatas.length + T(" candidatas")}
             </span>
             <Boton pequeno secundario onClick={calcularNotas} deshabilitado={calculandoNotas || buscando}>
-              {calculandoNotas ? "Calculando " + progreso : "Calcular notas que falten"}
+              {calculandoNotas ? T("Calculando ") + progreso : T("Calcular notas que falten")}
             </Boton>
           </div>
           <div style={{ margin: "0 0 10px" }}>
             {vivero.universo && vivero.universo > vivero.miradas ? (
               <span style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave }}>
-                {"La franja tiene " + vivero.universo + " empresas y en una pasada caben " + vivero.miradas +
-                  ". Vuelve a buscar y seguirá por la nº " + (vivero.siguiente + 1) + ": en " +
-                  Math.ceil(vivero.universo / Math.max(1, vivero.miradas)) + " pasadas se recorre entera."}
+                {T("La franja tiene ") + vivero.universo + T(" empresas y en una pasada caben ") + vivero.miradas +
+                  T(". Vuelve a buscar y seguirá por la nº ") + (vivero.siguiente + 1) + ": en " +
+                  Math.ceil(vivero.universo / Math.max(1, vivero.miradas)) + T(" pasadas se recorre entera.")}
               </span>
             ) : null}
           </div>
@@ -5045,7 +5292,7 @@ function Vivero({ apiKey, roicKey, analisis, setAnalisis, vivero, setVivero, set
                         </td>
                         <td style={{ padding: "8px 12px", textAlign: "right", fontFamily: fontData }}>{fmt.cap(cnd.cap)}</td>
                         <td style={{ padding: "8px 12px", textAlign: "right", fontFamily: fontData, color: cnd.crecVentas > 0 ? C.verde : C.tintaSuave }}>{cnd.crecVentas == null ? "—" : "+" + fmt.pct(cnd.crecVentas, 0)}</td>
-                        <td style={{ padding: "8px 12px", textAlign: "right", fontFamily: fontData, fontWeight: 700, color: C.verde }}>{cnd.estreno ? "estreno 🐣" : "+" + fmt.pct(cnd.crecEPS, 0)}</td>
+                        <td style={{ padding: "8px 12px", textAlign: "right", fontFamily: fontData, fontWeight: 700, color: C.verde }}>{cnd.estreno ? T("estreno 🐣") : "+" + fmt.pct(cnd.crecEPS, 0)}</td>
                         <td style={{ padding: "8px 12px", textAlign: "right", fontFamily: fontData }}>{fmt.num(cnd.per, 1)}</td>
                         <td style={{ padding: "8px 12px", textAlign: "right", fontFamily: fontData, fontWeight: 700, color: cnd.peg != null && cnd.peg <= 1 ? C.verde : cnd.peg != null && cnd.peg <= 1.5 ? C.laton : C.tinta }}>{fmt.num(cnd.peg, 2)}</td>
                         <td style={{ padding: "8px 12px", textAlign: "right", fontFamily: fontData, color: cnd.drawdown != null && cnd.drawdown < -0.15 ? C.rojo : C.tintaSuave }}>{cnd.drawdown == null ? "—" : fmt.pct(cnd.drawdown, 0)}</td>
@@ -5198,7 +5445,7 @@ function Lideres({ apiKey, lideres, setLideres, setAviso, irAAjustes, abrirAnali
            {T("Rendimiento contra el S&P 500 a 1, 3, 6 y 12 meses, en percentiles 0-99 dentro de las ~120 grandes de EE. UU. La fórmula «tendencia sólida» pondera el largo plazo (6M y 1A al 40 %). Cada escaneo cuesta ~120 consultas y tarda un minuto.")}
           </p>
         </div>
-        <Boton onClick={escanear} deshabilitado={escaneando}>{escaneando ? (progreso || "Midiendo…") : lideres ? "Reescanear" : "Buscar líderes"}</Boton>
+        <Boton onClick={escanear} deshabilitado={escaneando}>{escaneando ? (progreso || T("Midiendo…")) : lideres ? T("Reescanear") : T("Buscar líderes")}</Boton>
       </div>
 
       {lideres && lideres.filas ? (
@@ -5284,7 +5531,7 @@ function Th({ id, orden, alternar, alineado, titulo, children }) {
   return (
     <th
       onClick={function () { alternar(id); }}
-      title={titulo || "Clic para ordenar por esta columna"}
+      title={titulo || T("Clic para ordenar por esta columna")}
       style={{ textAlign: alineado || "right", padding: "10px 12px", letterSpacing: 1, cursor: "pointer", userSelect: "none", color: activo ? C.tinta : undefined, whiteSpace: "nowrap" }}
     >
       {children}{activo ? (orden.asc ? " ▲" : " ▼") : ""}
@@ -5378,7 +5625,7 @@ function PanelConsenso({ actual, onConsultar, consultando }) {
     <div style={{ marginTop: 14, background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, padding: "14px 18px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 1 }}>{T("WALL STREET · CONSENSO DE ANALISTAS")}</div>
-        <Boton pequeno secundario onClick={onConsultar} deshabilitado={consultando}>{consultando ? "Consultando…" : cw ? "Actualizar consenso" : "Consultar consenso"}</Boton>
+        <Boton pequeno secundario onClick={onConsultar} deshabilitado={consultando}>{consultando ? T("Consultando…") : cw ? T("Actualizar consenso") : T("Consultar consenso")}</Boton>
       </div>
       {cw ? (
         <div style={{ marginTop: 10 }}>
@@ -5410,8 +5657,8 @@ function PanelConsenso({ actual, onConsultar, consultando }) {
                 <div style={{ fontSize: 11, color: C.tintaSuave }}>{T("PER futuro (")}{cw.forward.anio})</div>
                 <div style={{ fontFamily: fontData, fontSize: 18, fontWeight: 700 }}>{fmt.num(cw.forward.perFwd, 1)}</div>
                 <div style={{ fontSize: 11, color: C.tintaSuave }}>
-                  {cw.forward.crecEsperado != null ? "crec. esperado " + (cw.forward.crecEsperado >= 0 ? "+" : "") + fmt.pct(cw.forward.crecEsperado, 0) : ""}
-                  {cw.forward.pegFwd != null ? " · PEG esperado " + fmt.num(cw.forward.pegFwd, 2) : ""}
+                  {cw.forward.crecEsperado != null ? T("crec. esperado ") + (cw.forward.crecEsperado >= 0 ? "+" : "") + fmt.pct(cw.forward.crecEsperado, 0) : ""}
+                  {cw.forward.pegFwd != null ? T(" · PEG esperado ") + fmt.num(cw.forward.pegFwd, 2) : ""}
                 </div>
               </div>
             )}
@@ -5912,7 +6159,7 @@ function App() {
                 style={{ display: "flex", alignItems: "center", gap: 5, letterSpacing: 1, color: sincronizado ? C.verde : C.laton }}
               >
                 <span style={{ width: 7, height: 7, borderRadius: "50%", background: sincronizado ? C.verde : C.laton }} />
-                {sincronizado ? "EN EL SERVIDOR" : "SOLO AQUÍ"}
+                {sincronizado ? T("EN EL SERVIDOR") : T("SOLO AQUÍ")}
                 {!sincronizado && motivo && (
                   <span style={{ letterSpacing: 0, textTransform: "none", opacity: 0.9 }}>— {motivo}</span>
                 )}
@@ -6049,13 +6296,13 @@ function Briefing({ anthropicKey, posiciones, watchlist, analisis, briefing, bri
           </p>
         </div>
         <Boton onClick={generar} deshabilitado={generando}>
-          {generando ? "Leyendo la prensa…" : esDeHoy ? "Actualizar briefing" : "Generar briefing de hoy"}
+          {generando ? T("Leyendo la prensa…") : esDeHoy ? T("Actualizar briefing") : T("Generar briefing de hoy")}
         </Boton>
       </div>
       {briefing ? (
         <div style={{ background: C.blanco, border: `1px solid ${C.linea}`, borderRadius: 6, padding: "20px 24px" }}>
           <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, marginBottom: 8 }}>
-            {esDeHoy ? "EDICIÓN DE HOY" : "ÚLTIMA EDICIÓN"} · {briefingFecha ? new Date(briefingFecha).toLocaleString(LOCALE) : ""}
+            {esDeHoy ? T("EDICIÓN DE HOY") : T("ÚLTIMA EDICIÓN")} · {briefingFecha ? new Date(briefingFecha).toLocaleString(LOCALE) : ""}
           </div>
           <Markdown texto={briefing} />
         </div>
@@ -6064,7 +6311,7 @@ function Briefing({ anthropicKey, posiciones, watchlist, analisis, briefing, bri
           <p style={{ fontFamily: fontDisplay, fontSize: 17, margin: "0 0 8px" }}>{T("Aún no hay briefing")}</p>
           <p style={{ fontSize: 13, color: C.tintaSuave, margin: 0 }}>
            {T("Pulsa «Generar briefing de hoy» para que analice las noticias de las últimas horas.")}
-            {posiciones.length === 0 && watchlist.length === 0 && " Añade empresas en Análisis o Cartera para un briefing a tu medida."}
+            {posiciones.length === 0 && watchlist.length === 0 && T(" Añade empresas en Análisis o Cartera para un briefing a tu medida.")}
           </p>
         </div>
       )}
@@ -6266,7 +6513,7 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
       </p>
       <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
         <Campo valor={ticker} onChange={setTicker} placeholder={T("Ticker (AAPL, IP.MI, ASML…)")} onEnter={analizar} ancho={220} />
-        <Boton onClick={analizar} deshabilitado={cargando}>{cargando ? "Consultando…" : "Analizar"}</Boton>
+        <Boton onClick={analizar} deshabilitado={cargando}>{cargando ? T("Consultando…") : T("Analizar")}</Boton>
       </div>
 
       {Object.keys(analisis).length > 0 && !actual && (
@@ -6307,8 +6554,8 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
                 )}
               </h3>
               <div style={{ fontFamily: fontData, fontSize: 12, color: C.tintaSuave, marginTop: 4 }}>
-                {actual.ticker} · {actual.sector} · {actual.industria} · {actual.pais}{actual.fuente === "roic" ? " · datos: ROIC.ai" : ""}
-                {" · ficha del " + new Date(actual.fecha).toLocaleDateString(LOCALE) + " " + new Date(actual.fecha).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })}
+                {actual.ticker} · {actual.sector} · {actual.industria} · {actual.pais}{actual.fuente === "roic" ? T(" · datos: ROIC.ai") : ""}
+                {T(" · ficha del ") + new Date(actual.fecha).toLocaleDateString(LOCALE) + " " + new Date(actual.fecha).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })}
                 {/* Y cuánto hace, que es lo que de verdad se quiere saber. En
                     rojo pasado el mes: a partir de ahí han salido resultados
                     nuevos y el precio se ha movido. */}
@@ -6338,7 +6585,7 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
                   empresa cambian cada trimestre y el precio todos los días. */}
               <div style={{ marginTop: 10 }}>
                 <Boton secundario onClick={() => analizar(actual.ticker)} deshabilitado={cargando}>
-                  {cargando ? "Rehaciendo…" : "Rehacer análisis"}
+                  {cargando ? T("Rehaciendo…") : T("Rehacer análisis")}
                 </Boton>
               </div>
             </div>
@@ -6347,7 +6594,7 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
           {actual.ciclo && (
             <div style={{ marginTop: 14, background: C.latonClaro, border: "1.5px solid " + C.laton, borderRadius: 6, padding: "10px 14px", fontSize: 12, lineHeight: 1.55 }}>
               <b style={{ fontFamily: fontData, letterSpacing: 1 }}>{T("⚠ EMPRESA CÍCLICA")}</b> ({actual.ciclo.motivo}
-              {actual.ciclo.perdidas > 0 ? "; " + actual.ciclo.perdidas + " de los últimos " + actual.ciclo.n + " ejercicios en pérdidas" : ""}).
+              {actual.ciclo.perdidas > 0 ? "; " + actual.ciclo.perdidas + T(" de los últimos ") + actual.ciclo.n + T(" ejercicios en pérdidas") : ""}).
               {actual.ciclo.sobreciclo != null && actual.ciclo.sobreciclo >= 1.6 ? (
                 <span> {T("Su beneficio actual es")} <b>{fmt.num(actual.ciclo.sobreciclo, 1)}×</b> {T("su media histórica:")} <b>{T("posible pico de ciclo")}</b> {T("— el PER bajo engaña. Sobre el beneficio medio, el PER real sería ≈")} <b>{fmt.num(actual.ciclo.perNormalizado, 0)}</b>.</span>
               ) : actual.ciclo.sobreciclo != null && actual.ciclo.sobreciclo <= 0.6 ? (
@@ -6389,7 +6636,7 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
               if (enSeguimiento) setWatchlist(watchlist.filter((w) => w !== actual.ticker));
               else seguir(actual.ticker, actual);
             }}>
-              {enSeguimiento ? "✓ En seguimiento — quitar" : "+ Añadir a seguimiento"}
+              {enSeguimiento ? T("✓ En seguimiento — quitar") : T("+ Añadir a seguimiento")}
             </Boton>
             <Boton pequeno secundario onClick={() => generarInformePDF(actual)}>{T("Imprimir / PDF")}</Boton>
             <Boton pequeno secundario onClick={() => setActual(null)}>{T("Cerrar ficha")}</Boton>
@@ -6754,7 +7001,7 @@ function LineaDelResultado({ linea, moneda }) {
 					return (
 						<button key={v.etiqueta} type="button" disabled={!puede}
 							onClick={function () { setVentana(v.etiqueta); }}
-							title={puede ? null : "todavía no hay tanto historial"}
+							title={puede ? null : T("todavía no hay tanto historial")}
 							style={{
 								fontFamily: fontData, fontSize: 10, letterSpacing: 0.5,
 								padding: "3px 9px", borderRadius: 2,
@@ -7024,13 +7271,13 @@ function MovimientosDelBroker({ ventas, dividendos, hayBroker }) {
 					<h3 style={titulo}>{T("Ventas y dividendos")}</h3>
 					{llegaronLasDos ? (
 						<p style={{ fontSize: 12, color: C.tintaSuave, margin: 0 }}>
-						{T("El informe de IBKR cubre")} {periodoDe(ventas || dividendos) || "el periodo pedido"} {T("y trae las dos secciones: en ese periodo no has vendido nada ni has cobrado ningún dividendo.")}
+						{T("El informe de IBKR cubre")} {periodoDe(ventas || dividendos) || T("el periodo pedido")} {T("y trae las dos secciones: en ese periodo no has vendido nada ni has cobrado ningún dividendo.")}
 							{" "}{T("Si esperabas ver algo, es de antes de esa fecha: alarga el periodo de la consulta Flex.")}
 						</p>
 					) : (
 						<p style={{ fontSize: 12, color: C.tintaSuave, margin: 0 }}>
-						{T("Delfos todavía no tiene ninguna")}{periodoDe(ventas || dividendos) ? "; la última importación cubre " + periodoDe(ventas || dividendos) : ""}.
-							{" "}{T("Si has vendido o cobrado algo en ese periodo, lo que falta está en la consulta Flex de IBKR:")} {faltan.length === 1 ? "la sección " : "las secciones "}
+						{T("Delfos todavía no tiene ninguna")}{periodoDe(ventas || dividendos) ? T("; la última importación cubre ") + periodoDe(ventas || dividendos) : ""}.
+							{" "}{T("Si has vendido o cobrado algo en ese periodo, lo que falta está en la consulta Flex de IBKR:")} {faltan.length === 1 ? T("la sección ") : T("las secciones ")}
 							{faltan.map(function (n, i) { return <React.Fragment key={n}>{i > 0 ? " y " : ""}<strong>{n}</strong></React.Fragment>; })}
 						{T(", y un periodo más largo que el último día hábil.")}
 							{" "}{T("Con")} <strong>{T("Account Information")}</strong> {T("marcada, además, Delfos sabrá cómo se llama la moneda de tu cuenta en vez de decir «la moneda base».")}
@@ -7496,11 +7743,11 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
         <Boton onClick={anadir}>{T("Registrar compra")}</Boton>
         {posiciones.length > 0 && (
           <Boton secundario onClick={actualizarPrecios} deshabilitado={actualizando}>
-            {actualizando ? "Actualizando…" : "Actualizar precios"}
+            {actualizando ? T("Actualizando…") : T("Actualizar precios")}
           </Boton>
         )}
         <Boton secundario onClick={traerDeIbkr} deshabilitado={trayendo}>
-          {trayendo ? "Consultando IBKR…" : "Traer de IBKR"}
+          {trayendo ? T("Consultando IBKR…") : T("Traer de IBKR")}
         </Boton>
       </div>
 
@@ -7536,7 +7783,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                             primero, y un botón aparte sería una columna más. */}
                         <button onClick={() => setAbierta(estaAbierta ? null : p.ticker)}
                           style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "inherit", cursor: "pointer" }}
-                          title={estaAbierta ? "Cerrar" : "Ver más de " + p.ticker}>
+                          title={estaAbierta ? T("Cerrar") : T("Ver más de ") + p.ticker}>
                           <span style={{ color: C.tintaSuave, marginRight: 5, fontSize: 10 }}>{estaAbierta ? "▾" : "▸"}</span>
                           {p.ticker}
                         </button>
@@ -7556,7 +7803,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                               const esHoy = i === todos.length - 1;
                               return (
                                 <span key={i}
-                                  title={(d.enCurso ? "hoy, en curso" : new Date(d.cuando).toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "short" })) + ": " + (d.pct >= 0 ? "+" : "") + fmt.num(d.pct, 2) + "%" + (d.de != null && d.a != null ? " · de " + fmt.num(d.de) + " a " + fmt.num(d.a) : "")}
+                                  title={(d.enCurso ? T("hoy, en curso") : new Date(d.cuando).toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "short" })) + ": " + (d.pct >= 0 ? "+" : "") + fmt.num(d.pct, 2) + "%" + (d.de != null && d.a != null ? " · de " + fmt.num(d.de) + " a " + fmt.num(d.a) : "")}
                                   style={{ color: d.pct >= 0 ? C.verde : C.rojo, marginLeft: i ? 6 : 0, fontWeight: esHoy ? 700 : 400 }}>
                                   {d.pct >= 0 ? "+" : ""}{fmt.num(d.pct, 1)}
                                 </span>
@@ -7627,15 +7874,15 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                                       línea llega hasta hoy o se quedó parada en algún sitio. */}
                                   <span style={{ fontSize: 11, color: C.tintaSuave }}>
                                     {dia(d.desdeCuando) + " → " + dia(d.hastaCuando)}
-                                    {p.precioCompra > 0 ? " · la raya roja es lo que pagaste" : ""}
-                                    {d.marcaCompra >= 0 ? " · el círculo hueco es la compra" : " · sin fecha de compra"}
+                                    {p.precioCompra > 0 ? T(" · la raya roja es lo que pagaste") : ""}
+                                    {d.marcaCompra >= 0 ? T(" · el círculo hueco es la compra") : T(" · sin fecha de compra")}
                                   </span>
                                 </>
                               ) : (
                                 <div style={{ color: C.tintaSuave, maxWidth: 200 }}>
                                   {d.reciente
-                                    ? "Comprada hace muy poco: todavía no hay dos sesiones desde entonces."
-                                    : "Pulsa «Actualizar precios» para traer el histórico."}
+                                    ? T("Comprada hace muy poco: todavía no hay dos sesiones desde entonces.")
+                                    : T("Pulsa «Actualizar precios» para traer el histórico.")}
                                 </div>
                               )}
                             </div>
@@ -7676,7 +7923,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                    {T("invertido:")} {fmt.num(totalInvertido)}
                     {sinCoste > 0 && (
                       <span style={{ display: "block", fontSize: 11 }}>
-                        {sinCoste === 1 ? "1 posición sin precio de compra, fuera del total" : sinCoste + " posiciones sin precio de compra, fuera del total"}
+                        {sinCoste === 1 ? "1 posición sin precio de compra, fuera del total" : sinCoste + T(" posiciones sin precio de compra, fuera del total")}
                       </span>
                     )}
                   </td>
@@ -7700,15 +7947,15 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                     <td colSpan={7} style={{ padding: "8px 12px", fontSize: 11, color: C.tintaSuave, borderTop: `1px dotted ${C.linea}` }}>
                       {dinero.mezcla ? (
                         <span>
-                         {T("Hay posiciones en")} {dinero.monedas.join(", ")}{T(". El total está convertido a")} {dinero.base || "la moneda base de tu cuenta"} {T("al cambio de hoy, así que no cuenta lo que haya hecho la divisa desde cada compra.")}
+                         {T("Hay posiciones en")} {dinero.monedas.join(", ")}{T(". El total está convertido a")} {dinero.base || T("la moneda base de tu cuenta")} {T("al cambio de hoy, así que no cuenta lo que haya hecho la divisa desde cada compra.")}
                         </span>
                       ) : (
                         <span>
                          {T("Las cifras están en")} {dinero.moneda}.
                           {dinero.cambio != null && dinero.cambio !== 1 && (
                             <span>
-                              {" "}{T("En")} {dinero.base || "la moneda base de tu cuenta"} {T("son ≈")} {fmt.num(totalInvertido * dinero.cambio)} {T("invertidos")}
-                              {pnl !== null ? " y " + (pnl >= 0 ? "+" : "") + fmt.num(pnl * dinero.cambio) + " de resultado" : ""},
+                              {" "}{T("En")} {dinero.base || T("la moneda base de tu cuenta")} {T("son ≈")} {fmt.num(totalInvertido * dinero.cambio)} {T("invertidos")}
+                              {pnl !== null ? " y " + (pnl >= 0 ? "+" : "") + fmt.num(pnl * dinero.cambio) + T(" de resultado") : ""},
                               {" "}{T("al cambio de hoy (1")} {dinero.moneda} = {fmt.num(dinero.cambio, 4)}).
                             </span>
                           )}
@@ -7716,7 +7963,7 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                       )}
                       {sinCambio > 0 && (
                         <span style={{ display: "block" }}>
-                          {sinCambio === 1 ? "1 posición sin tipo de cambio, fuera del total" : sinCambio + " posiciones sin tipo de cambio, fuera del total"}{T(": vuelve a traerlas de IBKR.")}
+                          {sinCambio === 1 ? "1 posición sin tipo de cambio, fuera del total" : sinCambio + T(" posiciones sin tipo de cambio, fuera del total")}{T(": vuelve a traerlas de IBKR.")}
                         </span>
                       )}
                     </td>
@@ -7834,7 +8081,7 @@ function MiBroker({ setAviso }) {
       <Campo valor={token} onChange={setToken} placeholder={T("Flex Web Service Token")} ancho={230} />
       <Campo valor={consulta} onChange={setConsulta} placeholder={T("Query ID")} ancho={130} />
       <Boton onClick={guardar} deshabilitado={guardando || !token.trim() || !consulta.trim()}>
-        {guardando ? "Guardando…" : estado.configurado ? "Guardar el testigo" : "Conectar"}
+        {guardando ? T("Guardando…") : estado.configurado ? T("Guardar el testigo") : T("Conectar")}
       </Boton>
     </div>
   );
@@ -7842,7 +8089,7 @@ function MiBroker({ setAviso }) {
   return (
     <details open={!estado.configurado} style={{ marginBottom: 20, background: C.blanco, border: `1px solid ${C.linea}`, borderRadius: 6, padding: "12px 16px" }}>
       <summary style={{ cursor: "pointer", fontFamily: fontData, fontSize: 11, color: C.laton, letterSpacing: 1 }}>
-       {T("MI CUENTA DE IBKR")}{estado.configurado ? (estado.de === "servidor" ? " · LA DEL SERVIDOR" : " · CONECTADA") : ""}
+       {T("MI CUENTA DE IBKR")}{estado.configurado ? (estado.de === "servidor" ? T(" · LA DEL SERVIDOR") : T(" · CONECTADA")) : ""}
       </summary>
 
       {/* Tres situaciones y no dos: cuenta propia, la del servidor, o ninguna.
@@ -7864,7 +8111,7 @@ function MiBroker({ setAviso }) {
       ) : estado.configurado ? (
         <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.6 }}>
           <p style={{ margin: "0 0 10px", color: C.tintaSuave }}>
-           {T("Tienes tu cuenta conectada")}{estado.puestoEn ? " desde el " + new Date(estado.puestoEn).toLocaleDateString(LOCALE) : ""}{T(". El botón «Traer de IBKR» lee tus posiciones y las de nadie más.")}
+           {T("Tienes tu cuenta conectada")}{estado.puestoEn ? T(" desde el ") + new Date(estado.puestoEn).toLocaleDateString(LOCALE) : ""}{T(". El botón «Traer de IBKR» lee tus posiciones y las de nadie más.")}
           </p>
           <p style={{ margin: "0 0 10px", color: C.tintaSuave }}>
            {T("El testigo no se puede volver a ver, aquí ni en ningún sitio. Si lo has perdido, o ha caducado, saca otro en IBKR y pégalo aquí: sustituye al que había, sin tener que desconectar nada.")}
@@ -8087,7 +8334,7 @@ function Tablon({ setAviso, abrirAnalisis, seguir, watchlist }) {
           style={{ width: "100%", boxSizing: "border-box", fontFamily: fontBody, fontSize: 13, lineHeight: 1.5, padding: "8px 10px", borderRadius: 3, border: "1px solid " + C.linea, background: C.papel, color: C.tinta, resize: "vertical" }} />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, gap: 10, flexWrap: "wrap" }}>
           <span style={{ fontSize: 11, color: C.tintaSuave }}>{500 - nota.texto.length} {T("caracteres")}</span>
-          <Boton onClick={publicarNota} deshabilitado={publicando}>{publicando ? "Publicando…" : "Publicar"}</Boton>
+          <Boton onClick={publicarNota} deshabilitado={publicando}>{publicando ? T("Publicando…") : T("Publicar")}</Boton>
         </div>
       </div>
 
@@ -8126,7 +8373,7 @@ function Tablon({ setAviso, abrirAnalisis, seguir, watchlist }) {
             }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
                 <span style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, letterSpacing: 0.5 }}>
-                  {a.quien.toUpperCase()} · {cuandoFue(a.cuando)}{nuevo ? " · NUEVO" : ""}
+                  {a.quien.toUpperCase()} · {cuandoFue(a.cuando)}{nuevo ? T(" · NUEVO") : ""}
                 </span>
                 {(mio || estado.esAdmin) && (
                   <button onClick={function () { quitar(a.id); }}
@@ -8143,7 +8390,7 @@ function Tablon({ setAviso, abrirAnalisis, seguir, watchlist }) {
                    {T("VER")} {a.ticker}
                   </button>
                   {watchlist.indexOf(a.ticker) === -1 ? (
-                    <button onClick={function () { seguir(a.ticker); setAviso(a.ticker + " está ahora en tu seguimiento."); }}
+                    <button onClick={function () { seguir(a.ticker); setAviso(a.ticker + T(" está ahora en tu seguimiento.")); }}
                       style={{ background: "none", border: "none", color: C.verde, cursor: "pointer", fontSize: 12 }}>{T("seguir")}</button>
                   ) : (
                     <span style={{ fontSize: 12, color: C.tintaSuave }}>{T("ya la sigues")}</span>

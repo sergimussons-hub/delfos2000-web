@@ -5149,7 +5149,7 @@ function Cadena({ apiKey, roicKey, anthropicKey, analisis, setAnalisis, cadena, 
                             ev.stopPropagation();
                             if (enSeguimiento) return;
                             seguir(f.ticker, f.a);
-                            setAviso(f.ticker + T(" añadida al seguimiento"));
+                            setAviso({ texto: f.ticker + T(" añadida al seguimiento"), bien: true });
                           }} style={{ background: "none", border: "none", color: enSeguimiento ? C.tintaSuave : C.verde, cursor: enSeguimiento ? "default" : "pointer", fontSize: 12 }}>
                             {enSeguimiento ? "en seguimiento" : "seguir"}
                           </button>
@@ -5824,7 +5824,7 @@ function CajaPasos({ setAviso, encendido }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 6 }}>
         <b style={{ fontFamily: fontData, fontSize: 11, letterSpacing: 1, color: C.tintaSuave }}>{T("QUÉ HA PASADO")}</b>
         <Boton pequeno secundario onClick={function () {
-          try { navigator.clipboard.writeText(pasos.join(String.fromCharCode(10))); setAviso(T("Copiado")); }
+          try { navigator.clipboard.writeText(pasos.join(String.fromCharCode(10))); setAviso({ texto: T("Copiado"), bien: true }); }
           catch (e) { setAviso(T("No se ha podido copiar")); }
         }}>{T("Copiar")}</Boton>
       </div>
@@ -6141,6 +6141,20 @@ function App() {
     if (aviso) { const t = setTimeout(() => setAviso(null), 6500); return () => clearTimeout(t); }
   }, [aviso]);
 
+  /*
+   * Rojo cuando algo falla, verde cuando algo sale bien.
+   *
+   * Todo salía en rojo, confirmaciones incluidas: «SARO está ahora en el
+   * tablón» se leía como un error durante el segundo que tarda uno en
+   * leerlo entero, que es justo el rato en que se mira.
+   *
+   * Un aviso puede llegar como texto —y entonces es un fallo, que es lo que
+   * más hay— o como { texto, bien: true }. Así los cincuenta y tantos sitios
+   * que avisan de algo que ha ido mal se quedan como estaban.
+   */
+  const avisoBien = Boolean(aviso && typeof aviso === "object" && aviso.bien);
+  const avisoTexto = aviso && (typeof aviso === "object" ? aviso.texto : aviso);
+
   useEffect(() => { fijarProxyRoic(roicProxy); }, [roicProxy]);
 
   /*
@@ -6253,7 +6267,13 @@ function App() {
 
       {aviso && (
         <div style={{ position: "fixed", top: 14, left: "50%", transform: "translateX(-50%)", zIndex: 100, maxWidth: "92%", width: 560 }}>
-          <div style={{ background: C.rojoClaro, border: "1.5px solid " + C.rojo, borderRadius: 6, padding: "10px 14px", fontSize: 13, color: C.rojo, boxShadow: "0 6px 18px rgba(0,0,0,.2)", textAlign: "center" }}>{aviso}</div>
+          <div style={{
+            background: avisoBien ? C.verdeClaro : C.rojoClaro,
+            border: "1.5px solid " + (avisoBien ? C.verde : C.rojo),
+            borderRadius: 6, padding: "10px 14px", fontSize: 13,
+            color: avisoBien ? C.verde : C.rojo,
+            boxShadow: "0 6px 18px rgba(0,0,0,.2)", textAlign: "center",
+          }}>{avisoTexto}</div>
         </div>
       )}
 
@@ -6416,7 +6436,7 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
         if (!j || !j.ok) { setAviso((j && j.error) || T("No se ha podido publicar.")); return; }
         setNombrando(false);
         setTextoTablon("");
-        setAviso(actual.ticker + T(" está ahora en el tablón, donde la ve todo el mundo."));
+        setAviso({ texto: actual.ticker + T(" está ahora en el tablón, donde la ve todo el mundo."), bien: true });
       })
       .catch(function (e) { setPublicandoTablon(false); setAviso(T("No se ha podido publicar: ") + e.message); });
   };
@@ -7557,7 +7577,8 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
         return m[4] ? dia + " a las " + m[4] + ":" + m[5] : dia;
       })(d.generado);
 
-      setAviso(
+      // La importación ha ido bien: lo que sigue son matices, no un fallo.
+      setAviso({ bien: true, texto:
         "IBKR: " + suyas.length + " posiciones" +
         (deCuando ? ", datos del " + deCuando : "") +
         " (" + (nuevas || cambiadas ? nuevas + " nuevas, " + cambiadas + " actualizadas" : "ninguna novedad") + ")" +
@@ -7574,8 +7595,8 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
           ? " · " + (d.ventas ? d.ventas.length : 0) + " ventas y " + (d.dividendos ? d.dividendos.length : 0) + " empresas con dividendo"
           : " · ninguna venta ni dividendo: se marcan como secciones «Trades» y «Cash Transactions» en la consulta Flex") +
         (generado ? " · informe generado por IBKR el " + generado + "; si acabas de cambiar la consulta Flex y la marca no se ha movido, todavía te está sirviendo el de antes" : "") +
-        " · las que tenías a mano y no están en el broker se han quedado"
-      );
+        " · las que tenías a mano y no están en el broker se han quedado",
+      });
     } catch (e) {
       setAviso(e.message);
     }
@@ -8170,11 +8191,12 @@ function MiBroker({ setAviso }) {
         setConsulta("");
         // Conectar por primera vez y cambiar un testigo caducado no son lo
         // mismo para quien lo hace, y el aviso era el mismo para los dos.
-        setAviso(
-          estado && estado.configurado
+        setAviso({
+          texto: estado && estado.configurado
             ? "Testigo de IBKR guardado. Vuelve a darle a «Traer de IBKR»."
             : "Cuenta de IBKR conectada. Ya puedes traer tus posiciones.",
-        );
+          bien: true,
+        });
         mirar();
       } else {
         setAviso((j && j.error) || "No se ha podido guardar la conexión.");
@@ -8188,7 +8210,7 @@ function MiBroker({ setAviso }) {
   const desconectar = async () => {
     try {
       await buscarConTope("/api/broker", { method: "DELETE" });
-      setAviso(T("Cuenta de IBKR desconectada. Lo que ya tengas en la cartera se queda."));
+      setAviso({ texto: T("Cuenta de IBKR desconectada. Lo que ya tengas en la cartera se queda."), bien: true });
       mirar();
     } catch (e) {
       setAviso(T("No se ha podido desconectar."));
@@ -8530,7 +8552,7 @@ function Tablon({ setAviso, abrirAnalisis, seguir, watchlist }) {
                    {T("VER")} {a.ticker}
                   </button>
                   {watchlist.indexOf(a.ticker) === -1 ? (
-                    <button onClick={function () { seguir(a.ticker); setAviso(a.ticker + T(" está ahora en tu seguimiento.")); }}
+                    <button onClick={function () { seguir(a.ticker); setAviso({ texto: a.ticker + T(" está ahora en tu seguimiento."), bien: true }); }}
                       style={{ background: "none", border: "none", color: C.verde, cursor: "pointer", fontSize: 12 }}>{T("seguir")}</button>
                   ) : (
                     <span style={{ fontSize: 12, color: C.tintaSuave }}>{T("ya la sigues")}</span>
@@ -8593,7 +8615,7 @@ function Ajustes({ apiKey, setApiKey, roicKey, setRoicKey, roicProxy, setRoicPro
           setAviso((x.j && x.j.error) || "No se ha podido guardar el ajuste.");
           return;
         }
-        setAviso("Guardado. A partir de ahora, una respuesta ya hecha vale " + (valor === "siempre" ? "hasta que alguien la rehaga." : "ese plazo."));
+        setAviso({ texto: "Guardado. A partir de ahora, una respuesta ya hecha vale " + (valor === "siempre" ? "hasta que alguien la rehaga." : "ese plazo."), bien: true });
       })
       .catch(function (e) {
         setGuardandoPlazo(false);

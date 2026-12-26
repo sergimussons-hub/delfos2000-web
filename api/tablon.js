@@ -28,8 +28,14 @@ import {
  *     ni a qué precio. Eso es de cada uno, y para contarlo está la nota.
  */
 
-export const TIPOS = new Set(['nota', 'compra', 'venta', 'seguimiento']);
-const AUTOMATICOS = { compra: 'compras', venta: 'ventas', seguimiento: 'seguimiento' };
+export const TIPOS = new Set(['nota', 'compra', 'venta', 'seguimiento', 'mirad']);
+
+/*
+ * «mirad» no está abajo a propósito. Es un clic deliberado desde la ficha
+ * —como una nota, pero sin texto—, así que no pregunta por el interruptor: uno
+ * no apaga lo que acaba de pedir. Abajo va lo que sale solo, y eso sí.
+ */
+export const AUTOMATICOS = { compra: 'compras', venta: 'ventas', seguimiento: 'seguimiento' };
 const POR_DEFECTO = { compras: false, ventas: false, seguimiento: false };
 
 export function limpiarTicker(v) {
@@ -109,6 +115,11 @@ export default async function handler(req, res) {
 
 			if (tipo === 'nota' && !texto && !ticker) {
 				return res.status(400).json({ ok: false, error: 'Una nota vacía no dice nada.' });
+			}
+
+			// Sin empresa, «mirad» no nombra a nadie: sería un apunte en blanco.
+			if (tipo === 'mirad' && !ticker) {
+				return res.status(400).json({ ok: false, error: 'Falta la empresa.' });
 			}
 
 			/*

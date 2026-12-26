@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { TIPOS, limpiarTicker, quePublica } from '../api/tablon.js';
+import { AUTOMATICOS, TIPOS, limpiarTicker, quePublica } from '../api/tablon.js';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const texto = readFileSync(join(AQUI, '..', 'app.html'), 'utf8').replace(/\r\n/g, '\n');
@@ -23,7 +23,13 @@ function sacar(firma) {
 	if (hasta === -1) throw new Error('no se ve dónde acaba ' + firma);
 	return texto.slice(desde, hasta + 2);
 }
-const frasePorTipo = new Function(sacar('function frasePorTipo(') + '\nreturn frasePorTipo;')();
+/*
+ * Las frases pasan por T(), que aquí no existe: fuera de la aplicación se
+ * quedan en el castellano original, que es justo lo que estas pruebas leen.
+ */
+const frasePorTipo = new Function(
+	'function T(s) { return s; }\n' + sacar('function frasePorTipo(') + '\nreturn frasePorTipo;',
+)();
 
 let fallos = 0;
 function comprobar(que, bien, pista) {
@@ -52,7 +58,15 @@ console.log('\nLo que puede llegar del navegador');
 {
 	comprobar('una nota es algo que se puede publicar', TIPOS.has('nota'));
 	comprobar('las tres automáticas también', ['compra', 'venta', 'seguimiento'].every(function (x) { return TIPOS.has(x); }));
+	comprobar('nombrar una empresa a mano, también', TIPOS.has('mirad'));
 	comprobar('cualquier otra cosa, no', !TIPOS.has('loquesea') && !TIPOS.has('') && !TIPOS.has('__proto__'));
+
+	comprobar('nombrarla a mano no pasa por el interruptor',
+		!AUTOMATICOS.mirad,
+		'es un clic que alguien acaba de dar: preguntarle si quiere publicarlo sería preguntar dos veces');
+	comprobar('las tres que salen solas sí pasan por él',
+		['compra', 'venta', 'seguimiento'].every(function (x) { return Boolean(AUTOMATICOS[x]); }),
+		'si una se cayera de aquí, se publicaría aunque su dueño la tuviera apagada');
 
 	comprobar('un ticker normal pasa', limpiarTicker(' nvda ') === 'NVDA');
 	comprobar('uno de fuera de EE. UU. también', limpiarTicker('IP.MI') === 'IP.MI');
@@ -69,8 +83,13 @@ console.log('\nCómo se lee cada apunte');
 	comprobar('una nota no lleva frase hecha: lleva lo que escribió quien la puso',
 		frasePorTipo({ tipo: 'nota', ticker: 'NVDA', texto: 'mirad esto' }) === null,
 		'si devolviera una frase, el texto de la persona no se pintaría');
+	comprobar('nombrarla a mano se lee, y con su empresa',
+		frasePorTipo({ tipo: 'mirad', ticker: 'CDLR' }).indexOf('CDLR') !== -1);
+	comprobar('la empresa entra por el hueco, no pegada al final',
+		frasePorTipo({ tipo: 'seguimiento', ticker: 'SARO' }).indexOf('SARO en seguimiento') !== -1,
+		'si la frase fuera un trozo + el ticker, no habría dónde poner la empresa en otro idioma');
 	comprobar('ninguna frase dice cuántas acciones ni a qué precio',
-		['compra', 'venta', 'seguimiento'].every(function (x) {
+		['compra', 'venta', 'seguimiento', 'mirad'].every(function (x) {
 			const f = frasePorTipo({ tipo: x, ticker: 'NVDA', acciones: 12, precioCompra: 180 });
 			return f.indexOf('12') === -1 && f.indexOf('180') === -1;
 		}),

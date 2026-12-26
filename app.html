@@ -7695,6 +7695,8 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
       objetivo: ficha && ficha.val ? ficha.val.precio5 : null,
       potencial: ficha && ficha.val ? ficha.val.potencial : null,
       cuando: ficha ? ficha.fecha : null,
+      nombre: ficha && ficha.nombre ? ficha.nombre : null,
+      sector: ficha && ficha.sector ? ficha.sector : null,
     };
   };
 
@@ -7859,6 +7861,20 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                     {estaAbierta && (
                       <tr style={{ borderBottom: `1px dotted ${C.linea}` }}>
                         <td colSpan={8} style={{ padding: "0 12px 14px", background: C.papel }}>
+                          {/*
+                            * De quién es esto, escrito entero.
+                            *
+                            * En la tabla solo cabe el ticker, y hay carteras donde uno
+                            * no sabría decir qué es CDLR sin abrir otra pestaña. Sale
+                            * de la ficha: sin análisis no hay nombre, y entonces no se
+                            * escribe nada en vez de repetir el ticker.
+                            */}
+                          {d.nombre && (
+                            <div style={{ fontFamily: fontDisplay, fontSize: 16, fontWeight: 700, paddingTop: 10, marginBottom: 2 }}>
+                              {d.nombre}
+                              {d.sector && <span style={{ fontFamily: fontBody, fontSize: 11, fontWeight: 400, color: C.tintaSuave, marginLeft: 8 }}>{d.sector}</span>}
+                            </div>
+                          )}
                           <div style={{ display: "flex", gap: 22, flexWrap: "wrap", alignItems: "flex-start", fontSize: 12 }}>
 
                             <div>

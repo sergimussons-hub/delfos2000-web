@@ -235,6 +235,7 @@ const TEXTOS = {
     "Estás leyendo la cuenta que tiene puesta el servidor, la de quien administra Delfos. El botón «Traer de IBKR» ya te funciona: no tienes que conectar nada.": "Estàs llegint el compte que té posat el servidor, el de qui administra Delfos. El botó «Portar d'IBKR» ja et funciona: no has de connectar res.",
     "estima el riesgo de quiebra a dos años. Ninguno se calcula en bancos ni aseguradoras: sus componentes no significan lo mismo en un balance financiero.": "estima el risc de fallida a dos anys. Cap dels dos es calcula en bancs ni asseguradores: els seus components no signifiquen el mateix en un balanç financer.",
     "Estima la probabilidad de quiebra a dos años. Por encima de 2,6, zona segura; por debajo de 1,1, peligro. Es la versión Z'', válida fuera de la industria pesada.": "Estima la probabilitat de fallida a dos anys. Per sobre de 2,6, zona segura; per sota d'1,1, perill. És la versió Z'', vàlida fora de la indústria pesant.",
+    " fuera por no llevar un año cotizando": " fora per no portar un any cotitzant",
     "estreno 🐣": "estrena 🐣",
     "Evolución del precio de la acción (cierres diarios) con rangos de 1 a 5 años. Cuesta una consulta a la fuente de datos.": "Evolució del preu de l'acció (tancaments diaris) amb rangs d'1 a 5 anys. Costa una consulta a la font de dades.",
     "Explicar con noticias": "Explicar amb notícies",
@@ -696,6 +697,7 @@ const TEXTOS = {
     "Estás leyendo la cuenta que tiene puesta el servidor, la de quien administra Delfos. El botón «Traer de IBKR» ya te funciona: no tienes que conectar nada.": "You are reading the account set on the server, the one belonging to whoever administers Delfos. The «Fetch from IBKR» button already works for you: there is nothing to connect.",
     "estima el riesgo de quiebra a dos años. Ninguno se calcula en bancos ni aseguradoras: sus componentes no significan lo mismo en un balance financiero.": "estimates bankruptcy risk over two years. Neither is computed for banks or insurers: their components do not mean the same thing on a financial balance sheet.",
     "Estima la probabilidad de quiebra a dos años. Por encima de 2,6, zona segura; por debajo de 1,1, peligro. Es la versión Z'', válida fuera de la industria pesada.": "Estimates the probability of bankruptcy within two years. Above 2.6, safe zone; below 1.1, danger. This is the Z'' version, valid outside heavy industry.",
+    " fuera por no llevar un año cotizando": " left out for not having traded a full year",
     "estreno 🐣": "debut 🐣",
     "Evolución del precio de la acción (cierres diarios) con rangos de 1 a 5 años. Cuesta una consulta a la fuente de datos.": "The share price over time (daily closes) with ranges from 1 to 5 years. Costs one query to the data source.",
     "Explicar con noticias": "Explain with news",
@@ -4363,6 +4365,8 @@ async function detalleSector(cfg, apiKey) {
     if (obj.industry) p.push("industry=" + encodeURIComponent(obj.industry));
     p.push("marketCapMoreThan=" + capMin);
     p.push("isEtf=false");
+    // Y los fondos de inversión, que no son ETF y se colaban por eso.
+    p.push("isFund=false");
     p.push("limit=30");
     return p.join("&");
   }
@@ -4834,6 +4838,9 @@ async function barrerFranja(lo, hi, sector, apiKey, hondo) {
     "marketCapMoreThan=" + Math.round(lo),
     "marketCapLowerThan=" + Math.round(hi),
     "isEtf=false",
+    // Y los fondos, que no son ETF: sin esto, un barrido sin filtro de sector
+    // se llena de clases de participación de fondos de renta fija.
+    "isFund=false",
     "isActivelyTrading=true",
     "limit=" + VIVERO_POR_FRANJA,
     "exchange=NYSE,NASDAQ",
@@ -5417,6 +5424,19 @@ function Vivero({ apiKey, roicKey, analisis, setAnalisis, vivero, setVivero, set
 }
 
 // ---------- Líderes: fuerza relativa sostenida contra el S&P 500 ----------
+/*
+ * Lo que ha hecho un valor en los últimos N días. Sin historia bastante, nada.
+ *
+ * Antes, cuando la serie no llegaba tan atrás, se cogía el primer día que
+ * hubiera. Una empresa recién salida a bolsa daba así su subida desde el
+ * estreno como si fuera la del año, y se comparaba contra los doce meses de
+ * verdad del S&P 500: ANT, con veinticinco sesiones de vida, salía segunda de
+ * la lista de líderes con un percentil de 91 a un año.
+ *
+ * Decir que no se sabe es la respuesta correcta. La fórmula reparte el peso
+ * entre los plazos que sí tiene, y si no le queda ninguno, esa empresa no
+ * entra en la lista en vez de entrar inventada.
+ */
 function retornoEnDias(serie, dias) {
   if (!serie || serie.length < 10) return null;
   const fin = serie[serie.length - 1];
@@ -5425,19 +5445,42 @@ function retornoEnDias(serie, dias) {
   for (let i = serie.length - 1; i >= 0; i--) {
     if (serie[i].t <= corte) { ini = serie[i]; break; }
   }
-  if (!ini) ini = serie[0];
-  if (!ini.p || !fin.p) return null;
+  if (!ini || !ini.p || !fin.p) return null;
   return fin.p / ini.p - 1;
 }
 
 async function escanearLideres(apiKey, alProgreso) {
   if (alProgreso) alProgreso("eligiendo el universo…");
-  const qs = "marketCapMoreThan=10000000000&isEtf=false&isActivelyTrading=true&limit=150&exchange=NYSE,NASDAQ";
+  /*
+   * Las ciento veinte mayores de EE. UU., y que sean empresas.
+   *
+   * `isEtf=false` no quita los fondos de inversión, porque un fondo no es un
+   * ETF. Cuarenta y dos de las ciento veinte eran clases de participación de
+   * fondos: el Vanguard 500 —que es el S&P 500 medido contra el S&P 500—, el
+   * Growth Fund of America con ocho clases, y hasta un fondo de renta fija.
+   *
+   * No era solo que ocuparan sitio. Los percentiles se reparten dentro de lo
+   * medido, así que un montón de fondos diversificados abajo le subía el
+   * percentil a cualquier empresa de verdad: bastaba con ganarles a ellos.
+   */
+  const qs = "marketCapMoreThan=10000000000&isEtf=false&isFund=false&isActivelyTrading=true&limit=150&exchange=NYSE,NASDAQ";
   const lista = await screenerFmp(qs, apiKey);
+  const vistos = {};
   let uni = (Array.isArray(lista) ? lista : [])
     .map(function (x) { return { ticker: x.symbol, nombre: x.companyName || x.symbol, sector: x.sector, cap: x.marketCap }; })
     .filter(function (x) { return x.ticker; })
     .sort(function (a, b) { return (b.cap || 0) - (a.cap || 0); })
+    /*
+     * Y una empresa, una vez. Berkshire entra con la A y con la B, y las dos
+     * se mueven igual: ocupaban dos de los treinta puestos de la lista con la
+     * misma empresa, y contaban dos veces en el reparto de percentiles.
+     */
+    .filter(function (x) {
+      const clave = String(x.nombre).trim().toLowerCase();
+      if (vistos[clave]) return false;
+      vistos[clave] = true;
+      return true;
+    })
     .slice(0, 120);
   if (uni.length < 20) throw new Error("El screener no ha devuelto universo suficiente");
 
@@ -5490,8 +5533,9 @@ async function escanearLideres(apiKey, alProgreso) {
     if (f.rs_a1 != null) { suma += f.rs_a1 * 0.4; peso += 0.4; }
     f.rs = peso ? Math.round(suma / peso) : null;
   });
-  filas.sort(function (a, b) { return (b.rs == null ? -1 : b.rs) - (a.rs == null ? -1 : a.rs); });
-  return filas.slice(0, 30);
+  const medidas = filas.filter(function (f) { return f.rs != null; });
+  medidas.sort(function (a, b) { return b.rs - a.rs; });
+  return { filas: medidas.slice(0, 30), sinHistoria: filas.length - medidas.length };
 }
 
 function ChipRS({ v }) {
@@ -5509,8 +5553,8 @@ function Lideres({ apiKey, lideres, setLideres, setAviso, irAAjustes, abrirAnali
     if (!apiKey) { setAviso(T("Los Líderes necesitan tu clave de FMP — guárdala en Ajustes")); irAAjustes(); return; }
     setEscaneando(true);
     try {
-      const filas = await escanearLideres(apiKey, setProgreso);
-      setLideres({ fecha: new Date().toISOString(), filas: filas });
+      const r = await escanearLideres(apiKey, setProgreso);
+      setLideres({ fecha: new Date().toISOString(), filas: r.filas, sinHistoria: r.sinHistoria });
     } catch (e) { setAviso(e.message); }
     setProgreso("");
     setEscaneando(false);
@@ -5543,6 +5587,7 @@ function Lideres({ apiKey, lideres, setLideres, setAviso, irAAjustes, abrirAnali
         <div>
           <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, margin: "10px 0 6px" }}>
            {T("ESCANEO ·")} {new Date(lideres.fecha).toLocaleString(LOCALE)} {T("· top")} {lideres.filas.length} {T("por fuerza sostenida")}
+            {lideres.sinHistoria > 0 ? " · " + lideres.sinHistoria + T(" fuera por no llevar un año cotizando") : ""}
           </div>
           <div style={{ background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, overflow: "hidden" }}>
             <div style={{ overflowX: "auto" }}>

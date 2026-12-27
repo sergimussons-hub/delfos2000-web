@@ -4701,6 +4701,45 @@ function detectarCiclo(epsValidos, epsTTM, precio, sector, industria) {
 }
 
 // ---------- Vivero: caza de puntos de inflexión en small/mid caps ----------
+/*
+ * Hasta dónde se cree el crecimiento del año pasado al calcular el PEG.
+ *
+ * El PEG compara el precio con el crecimiento que uno espera que siga
+ * habiendo, y el salto de un año no es un ritmo. Con el tope en el 100 % que
+ * había antes, SARO —que multiplicó el beneficio por veintiuno— salía a PEG
+ * 0,35 cotizando a 35 veces beneficios: «regalada». Y como el barem de las
+ * estrellas da la nota máxima por debajo de 0,8, las quince candidatas se
+ * llevaban los mismos puntos y la columna no distinguía a nadie.
+ *
+ * El 40 % es más generoso que el 25 % de la ficha a propósito: aquí se buscan
+ * empresas en inflexión, no compañías maduras.
+ */
+const VIVERO_CREC_TOPE = 0.4;
+
+/*
+ * Por debajo de esto, las ventas se consideran planas y los avisos de salto
+ * contable se encienden.
+ *
+ * Estaba en el 15 % y dejaba un agujero justo encima: AIR hacía +19 % de
+ * ventas con +1297 % de beneficio y salía «limpia», igual que KMT con +20 % y
+ * +268 %. El beneficio crecía trece veces más deprisa que las ventas y nadie
+ * decía nada porque las ventas iban un punto por encima de la raya.
+ */
+const VIVERO_VENTAS_PLANAS = 0.3;
+
+/*
+ * El PEG de una candidata, aquí y al barrer: la misma cuenta en los dos sitios.
+ *
+ * Se calcula también al pintar, y no solo al barrer, para que cambiar la rasera
+ * valga para el barrido que uno ya tiene y no solo para el siguiente.
+ */
+function pegVivero(cnd) {
+  const per = cnd.per;
+  const crec = cnd.crecEPS != null ? cnd.crecEPS : cnd.crecVentas;
+  if (!(per > 0) || !(crec > 0)) return null;
+  return per / (Math.min(crec, VIVERO_CREC_TOPE) * 100);
+}
+
 const SECTORES_VIVERO = ["Technology", "Healthcare", "Industrials", "Consumer Cyclical", "Consumer Defensive", "Financial Services", "Energy", "Basic Materials", "Communication Services", "Real Estate", "Utilities"];
 
 /*
@@ -4894,12 +4933,12 @@ async function buscarPromesas(apiKey, sector, alProgreso, desde) {
           const esCiclica = SECTORES_CICLICOS.indexOf(cnd.sector) !== -1 ||
             (cnd.industria && INDUSTRIAS_CICLICAS.some(function (ic) { return String(cnd.industria).indexOf(ic) !== -1; }));
           if (esCiclica) avisos.push({ icono: "⚠", clave: "cíclica", detalle: "Sector/industria cíclica: el crecimiento puede ser el pico del ciclo, no una inflexión duradera." });
-          if (!estreno && crecEPS != null && crecEPS >= 0.8 && (crecVentas == null || crecVentas < 0.15)) {
+          if (!estreno && crecEPS != null && crecEPS >= 0.8 && (crecVentas == null || crecVentas < VIVERO_VENTAS_PLANAS)) {
             avisos.push({ icono: "🩹", clave: "rebote", detalle: "EPS disparado con ventas casi planas: huele a rebote contra un año hundido (saneamientos, extraordinarios), no a despegue." });
-          } else if (!estreno && crecEPS != null && crecVentas != null && crecVentas < 0.15 && crecEPS >= crecVentas * 2.5) {
+          } else if (!estreno && crecEPS != null && crecVentas != null && crecVentas < VIVERO_VENTAS_PLANAS && crecEPS >= crecVentas * 2.5) {
             avisos.push({ icono: "⚙", clave: "márgenes", detalle: "El beneficio crece mucho más que las ventas: expansión de márgenes, que tiene techo y en cíclicas se revierte." });
           }
-          return { ticker: cnd.ticker, nombre: cnd.nombre, cap: cnd.cap, sector: cnd.sector, epsTTM: e0, estreno: estreno, crecEPS: crecEPS, crecVentas: crecVentas, avisos: avisos };
+          return { ticker: cnd.ticker, nombre: cnd.nombre, cap: cnd.cap, sector: cnd.sector, industria: cnd.industria, epsTTM: e0, estreno: estreno, crecEPS: crecEPS, crecVentas: crecVentas, avisos: avisos };
         })
         .catch(function () { return null; });
     }));
@@ -4924,8 +4963,7 @@ async function buscarPromesas(apiKey, sector, alProgreso, desde) {
           const x = (q && q[0]) || {};
           const precio = x.price;
           const per = typeof x.pe === "number" ? x.pe : (typeof precio === "number" && cnd.epsTTM > 0 ? precio / cnd.epsTTM : null);
-          const crecRef = cnd.crecEPS != null ? Math.min(cnd.crecEPS, 1) : (cnd.crecVentas != null ? Math.min(cnd.crecVentas, 1) : null);
-          const peg = per > 0 && crecRef > 0 ? per / (crecRef * 100) : null;
+          const peg = pegVivero({ ...cnd, per: per });
           const dd = typeof precio === "number" && typeof x.yearHigh === "number" && x.yearHigh > 0 ? precio / x.yearHigh - 1 : null;
           return { ...cnd, precio: precio, per: per, peg: peg, drawdown: dd };
         })
@@ -5238,7 +5276,13 @@ function Vivero({ apiKey, roicKey, analisis, setAnalisis, vivero, setVivero, set
 
   const candidatasBase = vivero && vivero.candidatas ? vivero.candidatas.map(function (cnd) {
     const nota = analisis && analisis[cnd.ticker] ? notaDe(analisis[cnd.ticker]) : null;
-    const cndN = { ...cnd, avisos: avisosRetro(cnd) };
+    /*
+     * El PEG se rehace aquí con la rasera de hoy. Los avisos no: para juzgar
+     * si algo es cíclico hace falta la industria, y los barridos de antes no
+     * la guardaban. Rehacerlos sin ella le quitaría el ⚠ a las aerolíneas,
+     * que es justo lo que el aviso está para decir.
+     */
+    const cndN = { ...cnd, peg: pegVivero(cnd), avisos: avisosRetro(cnd) };
     return { ...cndN, __nota: nota, __est: estrellasVivero(cndN, nota) };
   }) : [];
   const candidatasOrdenadas = ordenViv ? ordenarPor(candidatasBase, ordenViv, {

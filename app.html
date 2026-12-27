@@ -2454,13 +2454,41 @@ async function analisisCualitativo(a, anthropicKey, forzar) {
       forzar: forzar === true,
     }),
   });
+  /*
+   * Y si falla, que diga qué ha fallado.
+   *
+   * Antes todo esto era «fallo de la API», y arriba se cambiaba hasta eso por
+   * un «inténtalo de nuevo en unos segundos». Con búsqueda web esta llamada
+   * tarda medio minuto largo, y cuando se pasaba del tope del servidor el
+   * aviso no distinguía eso de una clave mal puesta: no había manera de saber
+   * si valía la pena volver a pulsar.
+   */
   if (!resp.ok) {
     if (resp.status === 401) throw new Error("El servidor no ha podido hablar con el modelo — vuelve a intentarlo");
-    throw new Error("fallo de la API");
+    if (resp.status === 429) throw new Error("El modelo está saturado ahora mismo. Espera un minuto y vuelve a pulsar.");
+    if (resp.status === 504 || resp.status === 502 || resp.status === 503) {
+      throw new Error("El servidor ha cortado la llamada por larga. Vuelve a pulsar: a veces el modelo busca de más y la siguiente vez tarda la mitad.");
+    }
+    let detalle = "";
+    try {
+      const err = await resp.json();
+      detalle = (err && (err.error || (err.detalle && err.detalle.message) || err.message)) || "";
+    } catch (e) { /* respuesta que no es JSON */ }
+    throw new Error("El análisis cualitativo ha fallado (" + resp.status + ")" + (detalle ? ": " + detalle : ""));
   }
   const data = await resp.json();
   const texto = (data.content || []).filter(function (b) { return b.type === "text"; }).map(function (b) { return b.text; }).join("\n");
   const salida = extraerJSON(texto);
+  /*
+   * Sin esto, un modelo que se queda sin sitio para contestar —gasta lo que
+   * tiene buscando y no llega a escribir— devolvía null, y el fallo saltaba
+   * dos líneas más abajo como un error del programa.
+   */
+  if (!salida) {
+    throw new Error(texto
+      ? "El modelo ha contestado pero sin el análisis dentro. Vuelve a pulsar."
+      : "El modelo se ha quedado sin espacio buscando y no ha llegado a escribir el análisis. Vuelve a pulsar.");
+  }
   // De cuándo es de verdad: si viene compartida, la fecha es la de entonces.
   if (salida && data.compartida && data.compartida.cuando) {
     salida.compartida = true;
@@ -6612,7 +6640,8 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
       setActual(actualizado);
       setAnalisis({ ...analisis, [actual.ticker]: actualizado });
     } catch (e) {
-      setAviso(e.message.indexOf("Anthropic") !== -1 ? e.message : "No se ha podido completar el análisis cualitativo — inténtalo de nuevo en unos segundos");
+      // El mensaje de dentro ya dice qué ha pasado: taparlo era perder el dato.
+      setAviso(e && e.message ? e.message : T("No se ha podido completar el análisis cualitativo — inténtalo de nuevo en unos segundos"));
     }
     setCalculandoCual(false);
   };

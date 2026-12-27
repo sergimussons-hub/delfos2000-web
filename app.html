@@ -236,6 +236,7 @@ const TEXTOS = {
     "estima el riesgo de quiebra a dos años. Ninguno se calcula en bancos ni aseguradoras: sus componentes no significan lo mismo en un balance financiero.": "estima el risc de fallida a dos anys. Cap dels dos es calcula en bancs ni asseguradores: els seus components no signifiquen el mateix en un balanç financer.",
     "Estima la probabilidad de quiebra a dos años. Por encima de 2,6, zona segura; por debajo de 1,1, peligro. Es la versión Z'', válida fuera de la industria pesada.": "Estima la probabilitat de fallida a dos anys. Per sobre de 2,6, zona segura; per sota d'1,1, perill. És la versió Z'', vàlida fora de la indústria pesant.",
     " fuera por no llevar un año cotizando": " fora per no portar un any cotitzant",
+    "El índice cuantitativo de su ficha. Con «—», no está analizada todavía.": "L'índex quantitatiu de la seva fitxa. Amb «—», encara no està analitzada.",
     "estreno 🐣": "estrena 🐣",
     "Evolución del precio de la acción (cierres diarios) con rangos de 1 a 5 años. Cuesta una consulta a la fuente de datos.": "Evolució del preu de l'acció (tancaments diaris) amb rangs d'1 a 5 anys. Costa una consulta a la font de dades.",
     "Explicar con noticias": "Explicar amb notícies",
@@ -698,6 +699,7 @@ const TEXTOS = {
     "estima el riesgo de quiebra a dos años. Ninguno se calcula en bancos ni aseguradoras: sus componentes no significan lo mismo en un balance financiero.": "estimates bankruptcy risk over two years. Neither is computed for banks or insurers: their components do not mean the same thing on a financial balance sheet.",
     "Estima la probabilidad de quiebra a dos años. Por encima de 2,6, zona segura; por debajo de 1,1, peligro. Es la versión Z'', válida fuera de la industria pesada.": "Estimates the probability of bankruptcy within two years. Above 2.6, safe zone; below 1.1, danger. This is the Z'' version, valid outside heavy industry.",
     " fuera por no llevar un año cotizando": " left out for not having traded a full year",
+    "El índice cuantitativo de su ficha. Con «—», no está analizada todavía.": "The quantitative index from its card. With «—», it hasn't been analysed yet.",
     "estreno 🐣": "debut 🐣",
     "Evolución del precio de la acción (cierres diarios) con rangos de 1 a 5 años. Cuesta una consulta a la fuente de datos.": "The share price over time (daily closes) with ranges from 1 to 5 years. Costs one query to the data source.",
     "Explicar con noticias": "Explain with news",
@@ -5544,9 +5546,35 @@ function ChipRS({ v }) {
   return <span style={{ display: "inline-block", minWidth: 30, textAlign: "center", background: bg, color: C.papel, borderRadius: 4, padding: "2px 6px", fontFamily: fontData, fontSize: 12, fontWeight: 700 }}>{v}</span>;
 }
 
-function Lideres({ apiKey, lideres, setLideres, setAviso, irAAjustes, abrirAnalisis }) {
+function Lideres({ apiKey, roicKey, analisis, setAnalisis, lideres, setLideres, setAviso, irAAjustes, abrirAnalisis }) {
   const [escaneando, setEscaneando] = useState(false);
   const [progreso, setProgreso] = useState("");
+  const [calculandoNotas, setCalculandoNotas] = useState(false);
+
+  /*
+   * El pie de esta tabla lleva desde el principio diciendo que lo que vale es
+   * un líder que además apruebe su ficha value. Hasta ahora había que ir a
+   * Análisis a mirarlas de una en una; la nota es la del Vivero, el índice
+   * cuantitativo de su ficha, y sale de lo ya analizado sin pedir nada.
+   */
+  const calcularNotas = async () => {
+    if (calculandoNotas || !lideres || !lideres.filas) return;
+    setCalculandoNotas(true);
+    const nuevoAnalisis = { ...analisis };
+    for (let i = 0; i < lideres.filas.length; i++) {
+      const t = lideres.filas[i].ticker;
+      if (nuevoAnalisis[t]) continue;
+      setProgreso(t + " (" + (i + 1) + "/" + lideres.filas.length + ")");
+      try {
+        const a = await analizarDual(t, apiKey, roicKey);
+        if (a) nuevoAnalisis[t] = a;
+      } catch (e) { /* siguiente */ }
+      await pausa(350);
+    }
+    setAnalisis(nuevoAnalisis);
+    setProgreso("");
+    setCalculandoNotas(false);
+  };
 
   const escanear = async () => {
     if (escaneando) return;
@@ -5561,15 +5589,19 @@ function Lideres({ apiKey, lideres, setLideres, setAviso, irAAjustes, abrirAnali
   };
 
   const [ordenLid, alternarLid] = usarOrden(null);
-  const filasLid = lideres && lideres.filas ? (ordenLid ? ordenarPor(lideres.filas, ordenLid, {
+  const conNota = lideres && lideres.filas ? lideres.filas.map(function (f) {
+    return { ...f, nota: analisis && analisis[f.ticker] ? notaDe(analisis[f.ticker]) : null };
+  }) : [];
+  const filasLid = lideres && lideres.filas ? (ordenLid ? ordenarPor(conNota, ordenLid, {
     ticker: function (f) { return f.ticker; },
+    nota: function (f) { return f.nota; },
     rs: function (f) { return f.rs; },
     m1: function (f) { return f.rs_m1; },
     m3: function (f) { return f.rs_m3; },
     m6: function (f) { return f.rs_m6; },
     a1: function (f) { return f.rs_a1; },
     ret12: function (f) { return f.ret12; },
-  }) : lideres.filas) : [];
+  }) : conNota) : [];
 
   return (
     <div>
@@ -5589,12 +5621,18 @@ function Lideres({ apiKey, lideres, setLideres, setAviso, irAAjustes, abrirAnali
            {T("ESCANEO ·")} {new Date(lideres.fecha).toLocaleString(LOCALE)} {T("· top")} {lideres.filas.length} {T("por fuerza sostenida")}
             {lideres.sinHistoria > 0 ? " · " + lideres.sinHistoria + T(" fuera por no llevar un año cotizando") : ""}
           </div>
+          <div style={{ display: "flex", justifyContent: "flex-end", margin: "0 0 8px" }}>
+            <Boton pequeno secundario onClick={calcularNotas} deshabilitado={calculandoNotas || escaneando}>
+              {calculandoNotas ? T("Calculando ") + progreso : T("Calcular notas que falten")}
+            </Boton>
+          </div>
           <div style={{ background: C.blanco, border: "1px solid " + C.linea, borderRadius: 6, overflow: "hidden" }}>
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
                   <tr style={{ borderBottom: "2px solid " + C.tinta, fontFamily: fontData, fontSize: 11, color: C.tintaSuave }}>
                     <Th id="ticker" orden={ordenLid} alternar={alternarLid} alineado="left">{T("EMPRESA · CLIC PARA FICHA")}</Th>
+                    <Th id="nota" orden={ordenLid} alternar={alternarLid} alineado="center" titulo={T("El índice cuantitativo de su ficha. Con «—», no está analizada todavía.")}>{T("NOTA")}</Th>
                     <Th id="rs" orden={ordenLid} alternar={alternarLid} alineado="center">{T("RS")}</Th>
                     <Th id="m1" orden={ordenLid} alternar={alternarLid} alineado="center">{T("1M")}</Th>
                     <Th id="m3" orden={ordenLid} alternar={alternarLid} alineado="center">{T("3M")}</Th>
@@ -5611,6 +5649,7 @@ function Lideres({ apiKey, lideres, setLideres, setAviso, irAAjustes, abrirAnali
                           <b style={{ fontFamily: fontData }}>{f.ticker}</b> <span style={{ color: C.tintaSuave }}>{f.nombre}</span>
                           {f.sector ? <span style={{ fontFamily: fontData, fontSize: 10, color: C.tintaSuave }}> · {f.sector}</span> : null}
                         </td>
+                        <td style={{ padding: "8px 12px", textAlign: "center", fontFamily: fontData, fontWeight: 700, color: colorNota(f.nota) }}>{f.nota == null ? "—" : f.nota}</td>
                         <td style={{ padding: "8px 12px", textAlign: "center" }}><ChipRS v={f.rs} /></td>
                         <td style={{ padding: "8px 12px", textAlign: "center" }}><ChipRS v={f.rs_m1} /></td>
                         <td style={{ padding: "8px 12px", textAlign: "center" }}><ChipRS v={f.rs_m3} /></td>
@@ -6406,7 +6445,7 @@ function App() {
             abrirAnalisis={(t) => { setTickerPendiente(t); setPestana("analisis"); }} />
         )}
         {pestana === "lideres" && (
-          <Lideres apiKey={apiKey} lideres={lideres} setLideres={setLideres} setAviso={setAviso} irAAjustes={() => setPestana("ajustes")} abrirAnalisis={(t) => { setTickerPendiente(t); setPestana("analisis"); }} />
+          <Lideres apiKey={apiKey} roicKey={roicKey} analisis={analisis} setAnalisis={setAnalisis} lideres={lideres} setLideres={setLideres} setAviso={setAviso} irAAjustes={() => setPestana("ajustes")} abrirAnalisis={(t) => { setTickerPendiente(t); setPestana("analisis"); }} />
         )}
         {pestana === "tablon" && (
           <Tablon setAviso={setAviso} watchlist={watchlist} seguir={seguir}

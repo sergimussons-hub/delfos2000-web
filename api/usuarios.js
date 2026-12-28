@@ -12,10 +12,41 @@ import {
 	leerSesion,
 	leerUsuario,
 	listarUsuarios,
+	leerDatos,
+	leerDiaDeUso,
+	guardarDiaDeUso,
 	leerUso,
 	nuevaSal,
 } from '../lib/auth.js';
-import { resumir } from '../lib/uso.js';
+import { conRastro, diasConRastro, resumir } from '../lib/uso.js';
+
+/*
+ * Rellenar el mapa de antes de que esto se contara.
+ *
+ * El contador nació ayer, pero lo que cada uno tiene guardado lleva fechas
+ * dentro, y una fecha ahí significa que ese día estuvo trabajando. Esto saca
+ * esas fechas y marca los días; nada más. Visitas, rato dentro y tokens no se
+ * pueden reconstruir y se quedan en blanco, que es lo honrado.
+ *
+ * Del bloque de cada uno solo salen fechas: su cartera y sus análisis no pasan
+ * de aquí.
+ *
+ * Se puede volver a lanzar las veces que haga falta. Un día que ya tiene
+ * visitas medidas no se toca.
+ */
+async function reconstruir(usuario) {
+	const datos = await leerDatos(usuario);
+	if (!datos) return 0;
+	const dias = diasConRastro(datos);
+	let puestos = 0;
+	for (const dia of dias) {
+		const antes = await leerDiaDeUso(usuario, dia);
+		if (antes && (antes.v || antes.s || antes.te || antes.ts || antes.r)) continue;
+		await guardarDiaDeUso(usuario, dia, conRastro(antes));
+		puestos++;
+	}
+	return puestos;
+}
 
 /** Solo el administrador puede tocar esto. */
 async function comprobarAdmin(req, res) {
@@ -82,6 +113,25 @@ export default async function handler(req, res) {
 		}
 
 		const cuerpo = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+
+		// Rellenar el mapa con lo que se puede deducir de lo ya guardado.
+		if (cuerpo.accion === 'reconstruir') {
+			const admin = (process.env.ADMIN_USER || '').trim().toLowerCase();
+			const nombres = (await listarUsuarios()).map((u) => u.usuario);
+			if (admin && !nombres.includes(admin)) nombres.unshift(admin);
+			let total = 0;
+			const detalle = [];
+			for (const nombre of nombres) {
+				try {
+					const n = await reconstruir(nombre);
+					total += n;
+					if (n) detalle.push(nombre + ': ' + n);
+				} catch (e) {
+					console.error('reconstruir', nombre, e);
+				}
+			}
+			return res.status(200).json({ ok: true, dias: total, detalle: detalle });
+		}
 
 		/*
 		 * Vaciar lo suyo sin tocarle la cuenta.

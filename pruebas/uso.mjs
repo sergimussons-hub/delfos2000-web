@@ -5,7 +5,7 @@
  * parecen números. Lo que pasa es que a alguien le salen ocho horas dentro
  * porque se dejó la pestaña abierta, o tres visitas donde hubo una.
  */
-import { CORTE_VISITA, TOPE_ENTRE_LATIDOS, conLatido, conTokens, diaDe, resumir } from '../lib/uso.js';
+import { CORTE_VISITA, TOPE_ENTRE_LATIDOS, conLatido, conRastro, conTokens, diaDe, diasConRastro, resumir } from '../lib/uso.js';
 
 let fallos = 0;
 function comprobar(que, bien, pista) {
@@ -93,6 +93,49 @@ console.log('\nEl resumen que lee la pantalla');
 		vacio.visitas === 0 && vacio.mediaSegundos === 0 && vacio.ultimo === null,
 		'este contador empieza hoy: la pantalla tiene que aguantar a quien no tiene historia');
 	comprobar('y aguanta que no le den nada', resumir(null, hoy).visitas === 0);
+}
+
+console.log('\nLos días de antes, deducidos de lo guardado');
+{
+	const dias = diasConRastro({
+		analisis: {
+			AAPL: { fecha: '2026-12-01T10:00:00.000Z' },
+			NVDA: { fecha: '2026-12-21T18:00:00.000Z', cualitativa: { fecha: '2026-12-19T09:00:00.000Z' } },
+			ROTA: null,
+			SINFECHA: { nombre: 'sin fecha' },
+			MALA: { fecha: 'esto no es una fecha' },
+		},
+		briefingFecha: '2026-08-21T10:32:17.446Z',
+		vivero: { fecha: '2026-12-21T12:00:00.000Z' },
+		lideres: { fecha: '2026-12-27T22:07:46.652Z' },
+		radar: null,
+	});
+	comprobar('salen los días con algo guardado, una vez cada uno',
+		dias.join(' ') === '2026-08-21 2026-12-01 2026-12-19 2026-12-21 2026-12-27',
+		'salen: ' + dias.join(' '));
+	comprobar('una ficha rota o sin fecha no tumba la lista',
+		dias.length === 5);
+	comprobar('sin datos, ninguna fecha',
+		diasConRastro(null).length === 0 && diasConRastro({}).length === 0);
+
+	comprobar('un día deducido se marca como rastro', conRastro(null).r === 1);
+	comprobar('pero no pisa un día con visitas medidas',
+		conRastro({ v: 2, s: 600 }).r === undefined,
+		'se puede volver a lanzar: lo medido manda siempre');
+	comprobar('ni uno con tokens', conRastro({ te: 100, ts: 10 }).r === undefined);
+
+	const hoy = Date.UTC(2026, 11, 28, 12, 0, 0);
+	const r = resumir({
+		'2026-12-28': { v: 1, s: 5 * MIN, u: hoy },
+		'2026-12-21': { r: 1 },
+		'2026-12-19': { r: 1 },
+	}, hoy);
+	comprobar('un día de rastro no cuenta como visita',
+		r.visitas === 1, 'salen ' + r.visitas + ': dar por medido un rastro es inventarse el dato');
+	comprobar('ni estropea la media por visita', r.mediaSegundos === 300,
+		'cinco minutos medidos entre una visita son trescientos segundos, no doscientos');
+	comprobar('pero sí se dice cuántos son', r.rastro === 2);
+	comprobar('y se pintan en el mapa', r.mapa['2026-12-21'].r === 1 && r.mapa['2026-12-28'].v === 1);
 }
 
 console.log('\n' + (fallos ? fallos + ' comprobaciones fallan' : 'Todas las comprobaciones pasan') + '\n');

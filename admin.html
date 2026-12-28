@@ -81,6 +81,8 @@
   .mapa i.n3{background:#4E8F6E;opacity:1}
   .mapa i.n4{background:var(--verde);opacity:1}
   .mapa i.fuera{background:transparent}
+  /* Rastro: se sabe que estuvo, no cuánto. Por eso contorno y no relleno. */
+  .mapa i.rastro{background:transparent;border:1.5px solid #8CBCA3;opacity:1}
   .mesLeyenda{font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;
     color:var(--tintaSuave);margin-top:6px}
 
@@ -125,6 +127,14 @@
 
   <div class="panel">
     <div class="titulo">Personas con acceso · <span id="cuenta">—</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:14px">
+      <p class="pista" style="margin:0;max-width:640px">
+        Las visitas, el rato dentro y los tokens se cuentan desde el 28 de diciembre de 2026, que es cuando
+        se puso el contador. Los días con <b>contorno</b> son anteriores: no están medidos, se deducen de las
+        fechas que lleva dentro lo que cada uno guardó. Dicen que ese día hubo alguien, no cuánto estuvo.
+      </p>
+      <button type="button" class="sutil" id="reconstruir" style="color:var(--tintaSuave)">Rellenar días anteriores</button>
+    </div>
     <table>
       <thead>
         <tr>
@@ -175,6 +185,10 @@
       var clave = anyo + '-' + dos(mes + 1) + '-' + dos(d);
       var v = mapa[clave];
       if (d > hoy.getDate()) { celdas.push('<i class="fuera"></i>'); continue; }
+      if (v && v.r) {
+        celdas.push('<i class="rastro" title="' + clave + ' · trabajó ese día (deducido de lo guardado, sin medir)"></i>');
+        continue;
+      }
       var s = v ? v.s : 0;
       // Cuatro peldaños: un vistazo, un rato, una sesión, una tarde.
       var n = !v ? 0 : s >= 3600 ? 4 : s >= 1200 ? 3 : s >= 300 ? 2 : 1;
@@ -187,8 +201,10 @@
       semanas.push('<div class="semana">' + celdas.slice(i, i + 7).join('') + '</div>');
     }
     var nombre = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(hoy);
+    var conRastro = 0;
+    Object.keys(mapa).forEach(function (k) { if (mapa[k] && mapa[k].r && k.indexOf(anyo + '-' + dos(mes + 1)) === 0) conRastro++; });
     return '<div class="mapa">' + semanas.join('') + '</div>' +
-      '<div class="mesLeyenda">' + nombre + '</div>';
+      '<div class="mesLeyenda">' + nombre + (conRastro ? ' · ' + conRastro + ' sin medir' : '') + '</div>';
   }
 
   function dos(n) { return (n < 10 ? '0' : '') + n; }
@@ -271,6 +287,32 @@
       lista.innerHTML = '<tr><td colspan="8" class="vacio">No se ha podido cargar la lista.</td></tr>';
     }
   }
+
+  document.getElementById('reconstruir').addEventListener('click', async function () {
+    var boton = this;
+    boton.disabled = true;
+    boton.textContent = 'Mirando…';
+    try {
+      var r = await fetch('/api/usuarios', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accion: 'reconstruir' })
+      });
+      var d = await r.json();
+      if (d.ok) {
+        avisar(d.dias
+          ? 'Marcados ' + d.dias + ' días anteriores' + (d.detalle && d.detalle.length ? ' (' + d.detalle.join(', ') + ')' : '') + '.'
+          : 'No hay ningún día más que deducir: ya estaban todos.', true);
+        cargar();
+      } else {
+        avisar(d.error || 'No se ha podido.', false);
+      }
+    } catch (e) {
+      avisar('No hay conexión con el servidor.', false);
+    }
+    boton.disabled = false;
+    boton.textContent = 'Rellenar días anteriores';
+  });
 
   document.getElementById('generar').addEventListener('click', function () {
     var abc = 'abcdefghijkmnopqrstuvwxyz23456789';

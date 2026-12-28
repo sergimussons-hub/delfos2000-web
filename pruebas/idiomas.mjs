@@ -47,10 +47,10 @@ const enUso = new Set();
 })(arbol.program);
 
 /* Y los diccionarios, sacados del propio fichero. */
-const desde = codigo.indexOf('const TEXTOS = {');
-const hasta = codigo.indexOf('\n};\n', desde);
-if (desde === -1 || hasta === -1) throw new Error('no encuentro los diccionarios en app.html');
-const TEXTOS = new Function(codigo.slice(desde, hasta + 3) + '\nreturn TEXTOS;')();
+const desdeTextos = codigo.indexOf('const TEXTOS = {');
+const hastaTextos = codigo.indexOf('\n};\n', desdeTextos) + 3;
+if (desdeTextos === -1 || hastaTextos === 2) throw new Error('no encuentro los diccionarios en app.html');
+const TEXTOS = new Function(codigo.slice(desdeTextos, hastaTextos) + '\nreturn TEXTOS;')();
 
 let fallos = 0;
 function comprobar(que, bien, pista) {
@@ -60,11 +60,31 @@ function comprobar(que, bien, pista) {
 }
 
 /*
- * Los rótulos de los tramos llegan a T() dentro de una variable —son también
- * el valor del estado, así que en la lista tienen que seguir en castellano— y
- * desde fuera no se ven como un T("…") escrito. Van a mano, con su motivo.
+ * Lo que llega a T() dentro de una variable.
+ *
+ * Hay textos que se guardan en castellano dentro de un objeto y se traducen al
+ * pintarlos: T(p.e) con las nueve pruebas del F-Score, T(f.lectura) con su
+ * veredicto, T(tramo) con los rótulos de los tramos —que son además el valor
+ * del estado y por eso siguen en castellano en la lista—. Desde fuera ninguno
+ * se ve como un T("…") escrito, así que se dan por buenos los que aparecen
+ * como texto literal en alguna parte del fichero: la frase existe en el código
+ * y se traduce al llegar a la pantalla.
+ *
+ * Esto sigue cazando lo que de verdad sobra: una clave que ya no está escrita
+ * en ninguna parte porque alguien cambió la frase de la pantalla.
  */
-const PORVARIABLE = new Set(['1M', '3M', '6M', '1A', '3A', '5A', 'Todo']);
+const literales = new Set();
+/*
+ * Fuera el propio diccionario. Dentro de él toda clave es un texto literal, y
+ * buscarlas ahí hacía que cada una se encontrara a sí misma: la comprobación
+ * pasaba siempre, también con una clave muerta metida a posta para probarla.
+ */
+const codigoSinDiccionario = codigo.slice(0, desdeTextos) + codigo.slice(hastaTextos);
+for (const m of codigoSinDiccionario.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) literales.add(JSON.parse('"' + m[1] + '"'));
+for (const m of codigoSinDiccionario.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)) {
+	try { literales.add(JSON.parse('"' + m[1].replace(/"/g, '\\"') + '"')); } catch { /* comilla rara, da igual */ }
+}
+const PORVARIABLE = literales;
 
 console.log('\nCada traducción tiene su sitio en la pantalla');
 for (const idioma of ['ca', 'en']) {
@@ -137,7 +157,7 @@ console.log('\nCuánto está traducido');
 	 * traducciones no coincidieran, la aplicación enseñaría una y quien editara
 	 * la otra no entendería por qué no cambia nada.
 	 */
-	const trozo = codigo.slice(desde, hasta + 3);
+	const trozo = codigo.slice(desdeTextos, hastaTextos);
 	const repetidas = [];
 	['ca', 'en'].forEach(function (idioma) {
 		const dentro = trozo.indexOf('\n  ' + idioma + ': {');

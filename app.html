@@ -37,6 +37,33 @@ const { useState, useEffect, useCallback } = React;
  */
 const TEXTOS = {
   ca: {
+    "Gana dinero": "Guanya diners",
+    "Genera caja": "Genera caixa",
+    "Mejora el ROA": "Millora el ROA",
+    "Beneficio con respaldo": "Benefici amb respatller",
+    "Menos deuda a largo": "Menys deute a llarg",
+    "Mejor liquidez": "Millor liquiditat",
+    "Sin diluir": "Sense diluir",
+    "Mejor margen bruto": "Millor marge brut",
+    "Más rotación": "Més rotació",
+    "Beneficio neto positivo este año.": "Benefici net positiu aquest any.",
+    "El negocio produce caja, no solo beneficio contable.": "El negoci produeix caixa, no només benefici comptable.",
+    "Rentabilidad sobre activos mejor que el año pasado.": "Rendibilitat sobre actius millor que l\u0027any passat.",
+    "La caja generada supera al beneficio: las cuentas no se apoyan en apuntes.": "La caixa generada supera el benefici: els comptes no s\u0027aguanten en apunts.",
+    "El peso de la deuda a largo plazo no aumenta.": "El pes del deute a llarg termini no augmenta.",
+    "El current ratio mejora respecto al año anterior.": "El current ratio millora respecte a l\u0027any anterior.",
+    "No ha emitido acciones nuevas para financiarse.": "No ha emès accions noves per finançar-se.",
+    "El margen bruto se amplía: más poder de fijar precios.": "El marge brut s\u0027amplia: més poder de fixar preus.",
+    "Exprime mejor sus activos que el año pasado.": "Exprem millor els seus actius que l\u0027any passat.",
+    "Muy fuerte": "Molt forta",
+    "Sólida": "Sòlida",
+    "Mediocre": "Mediocre",
+    "Débil": "Feble",
+    "sobre los dos últimos ejercicios cerrados": "sobre els dos últims exercicis tancats",
+    "calculado el ": "calculat el ",
+    "hoy a las ": "avui a les ",
+    " a las ": " a les ",
+    "Buscar cadena": "Cercar cadena",
     " — estimación tuya, no del histórico": " — estimació teva, no de l'històric",
     " · CON TU ESTIMACIÓN": " · AMB LA TEVA ESTIMACIÓ",
     " · CONECTADA": " · CONNECTADA",
@@ -488,6 +515,32 @@ const TEXTOS = {
     "ZONA GRIS": "ZONA GRISA",
   },
   en: {
+    "Gana dinero": "Makes money",
+    "Genera caja": "Generates cash",
+    "Mejora el ROA": "Improving ROA",
+    "Beneficio con respaldo": "Earnings backed by cash",
+    "Menos deuda a largo": "Less long-term debt",
+    "Mejor liquidez": "Better liquidity",
+    "Sin diluir": "No dilution",
+    "Mejor margen bruto": "Better gross margin",
+    "Más rotación": "Better asset turnover",
+    "Beneficio neto positivo este año.": "Positive net income this year.",
+    "El negocio produce caja, no solo beneficio contable.": "The business produces cash, not just accounting profit.",
+    "Rentabilidad sobre activos mejor que el año pasado.": "Return on assets better than last year.",
+    "La caja generada supera al beneficio: las cuentas no se apoyan en apuntes.": "Cash generated exceeds reported profit: the accounts do not rest on bookkeeping entries.",
+    "El peso de la deuda a largo plazo no aumenta.": "Long-term debt is not growing as a share of assets.",
+    "El current ratio mejora respecto al año anterior.": "The current ratio improves on last year.",
+    "No ha emitido acciones nuevas para financiarse.": "It has not issued new shares to fund itself.",
+    "El margen bruto se amplía: más poder de fijar precios.": "Gross margin widens: more pricing power.",
+    "Exprime mejor sus activos que el año pasado.": "It squeezes more out of its assets than last year.",
+    "Muy fuerte": "Very strong",
+    "Sólida": "Solid",
+    "Mediocre": "Mediocre",
+    "Débil": "Weak",
+    "sobre los dos últimos ejercicios cerrados": "on the two most recent closed years",
+    "calculado el ": "computed on ",
+    "hoy a las ": "today at ",
+    " a las ": " at ",
     " — estimación tuya, no del histórico": " — your estimate, not the history's",
     " · CON TU ESTIMACIÓN": " · WITH YOUR ESTIMATE",
     " · CONECTADA": " · CONNECTED",
@@ -2337,20 +2390,20 @@ function Contrastes({ a }) {
             <span style={{ fontFamily: fontDisplay, fontSize: 34, fontWeight: 700, color: colF, lineHeight: 1.2 }}>
               {f.puntos}<span style={{ fontSize: 15, color: C.tintaSuave }}> / {f.sobre}</span>
             </span>
-            <span style={{ fontFamily: fontData, fontSize: 11, letterSpacing: 1, color: colF }}>{f.lectura.toUpperCase()}</span>
+            <span style={{ fontFamily: fontData, fontSize: 11, letterSpacing: 1, color: colF }}>{T(f.lectura).toUpperCase()}</span>
           </div>
-          {f.ejercicio && f.ejercicioAnterior && (
-            <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, marginTop: 2 }}>
-              {T("ejercicios cerrados ") + f.ejercicio + " vs " + f.ejercicioAnterior}
-            </div>
-          )}
+          <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, marginTop: 2 }}>
+            {f.ejercicio && f.ejercicioAnterior
+              ? T("ejercicios cerrados ") + f.ejercicio + " vs " + f.ejercicioAnterior
+              : T("sobre los dos últimos ejercicios cerrados") + (a.fecha ? " · " + T("calculado el ") + new Date(a.fecha).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" }) : "")}
+          </div>
           <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: "3px 14px" }}>
             {f.pruebas.map(function (p, i) {
               const c = p.ok === null ? C.tintaSuave : p.ok ? C.verde : C.rojo;
               return (
-                <div key={i} title={p.d} style={{ display: "flex", gap: 6, fontSize: 12, alignItems: "baseline", cursor: "help" }}>
+                <div key={i} title={T(p.d)} style={{ display: "flex", gap: 6, fontSize: 12, alignItems: "baseline", cursor: "help" }}>
                   <span style={{ color: c, fontWeight: 700 }}>{p.ok === null ? "·" : p.ok ? "✓" : "✗"}</span>
-                  <span style={{ color: p.ok === null ? C.tintaSuave : C.tinta }}>{p.e}</span>
+                  <span style={{ color: p.ok === null ? C.tintaSuave : C.tinta }}>{T(p.e)}</span>
                 </div>
               );
             })}
@@ -8823,8 +8876,8 @@ function cuandoFue(ms) {
   const hoy = new Date();
   const mismoDia = d.toDateString() === hoy.toDateString();
   const hora = d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
-  if (mismoDia) return "hoy a las " + hora;
-  return d.toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) + " a las " + hora;
+  if (mismoDia) return T("hoy a las ") + hora;
+  return d.toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) + T(" a las ") + hora;
 }
 
 function Tablon({ setAviso, abrirAnalisis, seguir, watchlist }) {

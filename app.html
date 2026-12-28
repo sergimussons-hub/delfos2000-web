@@ -4400,6 +4400,32 @@ function Seguimiento({ apiKey, roicKey, watchlist, setWatchlist, analisis, setAn
 
 // ---------- Detalle por empresas del sector (screener + cotizaciones) ----------
 // El screener nuevo y el antiguo usan nombres de industria distintos: probamos en cascada
+/*
+ * Buscar una empresa por su nombre.
+ *
+ * Porque nadie se sabe los tickers. Alguien puso «VERTIV» en el tablón —que es
+ * el nombre de la empresa— y Delfos contestó que no existía: existe, se llama
+ * Vertiv Holdings y cotiza como VRT. El dato estaba a una consulta de
+ * distancia y no se pedía.
+ *
+ * Solo se usa cuando el ticker ha fallado, así que no cuesta nada en el caso
+ * normal.
+ */
+async function buscarPorNombre(texto, apiKey) {
+  const q = String(texto || "").trim();
+  if (!q || !apiKey) return [];
+  try {
+    const d = await fmpFetch(FMP_BASE + "/stable/search-name?query=" + encodeURIComponent(q) + "&limit=6&apikey=" + apiKey);
+    if (!Array.isArray(d)) return [];
+    return d
+      .filter(function (x) { return x && x.symbol; })
+      .map(function (x) { return { symbol: x.symbol, nombre: x.name || x.symbol, mercado: x.exchange || "" }; })
+      .slice(0, 4);
+  } catch (e) {
+    return [];
+  }
+}
+
 async function screenerFmp(qs, apiKey) {
   try {
     const d = await fmpFetch(FMP_BASE + "/stable/company-screener?" + qs + "&apikey=" + apiKey);
@@ -6705,6 +6731,8 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
   };
   const [calculandoTnd, setCalculandoTnd] = useState(false);
   const [consultandoWS, setConsultandoWS] = useState(false);
+  /* Lo que podría haber querido decir quien ha escrito un ticker que no existe. */
+  const [sugerencias, setSugerencias] = useState([]);
 
   const calcularTendencia = async () => {
     if (!actual || calculandoTnd) return;
@@ -6760,6 +6788,7 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
     if (!objetivo.trim()) { apuntar("se para: no hay ticker"); return; }
     if (!apiKey && !roicKey) { apuntar("se para: no hay ninguna clave de datos"); setAviso(T("Guarda al menos una clave de datos (FMP o ROIC.ai) en Ajustes")); irAAjustes(); return; }
     setCargando(true);
+    setSugerencias([]);
     try {
       let a = null;
       if (apiKey) {
@@ -6805,6 +6834,18 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
       // Y escrito donde se queda. El aviso de arriba se borra solo a los seis
       // segundos y medio: quien no estaba mirando se queda sin saber qué pasó.
       setFallo(e.message || "No se ha podido rehacer el análisis");
+      /*
+       * Y si lo que ha escrito parece el nombre de la empresa, se busca.
+       *
+       * Decir «no se ha encontrado, comprueba el ticker» a quien ha escrito
+       * «VERTIV» no le sirve de nada: no sabe que se llama VRT, y por eso ha
+       * escrito el nombre. La consulta vale una llamada y solo se hace aquí,
+       * cuando ya ha fallado.
+       */
+      try {
+        const posibles = await buscarPorNombre(objetivo, apiKey);
+        setSugerencias(posibles.filter(function (x) { return x.symbol.toUpperCase() !== objetivo.trim().toUpperCase(); }));
+      } catch (e2) { setSugerencias([]); }
     } finally {
       // En el `finally` y no detrás del `catch`: si algún día alguien mete un
       // `return` dentro del `try`, el botón se quedaría deshabilitado para
@@ -6854,6 +6895,22 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
       {fallo && (
         <div style={{ background: C.rojoClaro, border: "1px solid " + C.rojo, borderRadius: 6, padding: "10px 14px", marginBottom: 16, fontSize: 13, color: C.tinta }}>
           <b>{T("No se ha podido:")}</b> {fallo}
+          {sugerencias.length > 0 && (
+            <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid " + C.rojo }}>
+              <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, marginBottom: 6 }}>
+                {sugerencias.length === 1 ? T("¿QUERÍAS DECIR?") : T("¿CUÁL DE ESTAS?")}
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {sugerencias.map(function (s) {
+                  return (
+                    <Boton pequeno secundario key={s.symbol} onClick={function () { setSugerencias([]); analizar(s.symbol); }}>
+                      {s.symbol} · {s.nombre}{s.mercado ? " · " + s.mercado : ""}
+                    </Boton>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

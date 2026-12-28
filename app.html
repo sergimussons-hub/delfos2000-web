@@ -240,6 +240,8 @@ const TEXTOS = {
     "sesión del": "sessió del",
     "¿QUERÍAS DECIR?": "VOLIES DIR?",
     "Has pedido": "Has demanat",
+    "ejercicios cerrados ": "exercicis tancats ",
+    "Van sobre años cerrados, así que pueden no coincidir con los datos de arriba, que son de los últimos doce meses: una empresa que mejora durante el año en curso lo enseña arriba antes que aquí.": "Van sobre anys tancats, així que poden no coincidir amb les dades de dalt, que són dels últims dotze mesos: una empresa que millora durant l'any en curs ho ensenya a dalt abans que aquí.",
     ", que no es un ticker. En bolsa es": ", que no és un tiquer. A borsa és",
     ", y es lo que estás viendo.": ", i és el que estàs veient.",
     "¿CUÁL DE ESTAS?": "QUINA D'AQUESTES?",
@@ -713,6 +715,8 @@ const TEXTOS = {
     "sesión del": "session of",
     "¿QUERÍAS DECIR?": "DID YOU MEAN?",
     "Has pedido": "You asked for",
+    "ejercicios cerrados ": "closed financial years ",
+    "Van sobre años cerrados, así que pueden no coincidir con los datos de arriba, que son de los últimos doce meses: una empresa que mejora durante el año en curso lo enseña arriba antes que aquí.": "They look at closed financial years, so they may not match the figures above, which cover the last twelve months: a company improving during the current year shows it above before it shows here.",
     ", que no es un ticker. En bolsa es": ", which is not a ticker. On the market it is",
     ", y es lo que estás viendo.": ", and that is what you are looking at.",
     "¿CUÁL DE ESTAS?": "WHICH OF THESE?",
@@ -1985,9 +1989,22 @@ function fScorePiotroski(income, balance, flujo) {
   if (evaluadas.length < 6) return null;
   const puntos = evaluadas.filter(function (p) { return p.ok === true; }).length;
 
+  /*
+   * Qué dos ejercicios se comparan, para poder decirlo en pantalla.
+   *
+   * Piotroski va sobre años cerrados, y arriba en la ficha el margen bruto y
+   * el ROA son de los últimos doce meses. No es lo mismo, y cuando el año en
+   * curso va mejor que el que cerró, la ficha enseña un margen subiendo y aquí
+   * sale una cruz en «mejor margen bruto». Las dos cosas son ciertas y no
+   * había manera de verlo: no se decía de cuándo era ninguna.
+   */
+  const anioDe = function (x) { return String(x.calendarYear || String(x.date || "").slice(0, 4)) || null; };
+
   return {
     puntos: puntos,
     sobre: evaluadas.length,
+    ejercicio: anioDe(i0),
+    ejercicioAnterior: anioDe(i1),
     pruebas: pruebas,
     lectura: puntos >= 8 ? "Muy fuerte" : puntos >= 6 ? "Sólida" : puntos >= 4 ? "Mediocre" : "Débil",
   };
@@ -2322,6 +2339,11 @@ function Contrastes({ a }) {
             </span>
             <span style={{ fontFamily: fontData, fontSize: 11, letterSpacing: 1, color: colF }}>{f.lectura.toUpperCase()}</span>
           </div>
+          {f.ejercicio && f.ejercicioAnterior && (
+            <div style={{ fontFamily: fontData, fontSize: 11, color: C.tintaSuave, marginTop: 2 }}>
+              {T("ejercicios cerrados ") + f.ejercicio + " vs " + f.ejercicioAnterior}
+            </div>
+          )}
           <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: "3px 14px" }}>
             {f.pruebas.map(function (p, i) {
               const c = p.ok === null ? C.tintaSuave : p.ok ? C.verde : C.rojo;
@@ -2335,6 +2357,8 @@ function Contrastes({ a }) {
           </div>
           <p style={{ fontSize: 11.5, color: C.tintaSuave, margin: "10px 0 0", lineHeight: 1.5 }}>
            {T("Nueve comprobaciones sobre si las cuentas mejoran respecto al año anterior. Piotroski demostró que, entre empresas baratas, separa las que se están recuperando de las trampas de valor.")}
+           {" "}
+           {T("Van sobre años cerrados, así que pueden no coincidir con los datos de arriba, que son de los últimos doce meses: una empresa que mejora durante el año en curso lo enseña arriba antes que aquí.")}
           </p>
         </div>
       )}

@@ -127,6 +127,31 @@ console.log('\nCuánto está traducido');
 			' (' + Math.round(hechas * 100 / total) + ' %) — el resto sale en castellano, que es la clave');
 	}
 	comprobar('la aplicación pide más de trescientos textos', total > 300, String(total));
+
+	/*
+	 * Y que ninguna frase esté traducida dos veces.
+	 *
+	 * Un diccionario es un objeto, así que una clave repetida no da error: gana
+	 * la última y la otra se pierde en silencio. Pasó con "HOY", que ya estaba
+	 * traducido y se volvió a meter sesenta líneas más arriba. Si las dos
+	 * traducciones no coincidieran, la aplicación enseñaría una y quien editara
+	 * la otra no entendería por qué no cambia nada.
+	 */
+	const trozo = codigo.slice(desde, hasta + 3);
+	const repetidas = [];
+	['ca', 'en'].forEach(function (idioma) {
+		const dentro = trozo.indexOf('\n  ' + idioma + ': {');
+		if (dentro === -1) return;
+		const fin = trozo.indexOf('\n  },', dentro);
+		const vistas = {};
+		const claves = [...trozo.slice(dentro, fin === -1 ? undefined : fin).matchAll(/\n    "((?:[^"\\]|\\.)*)":/g)];
+		claves.forEach(function (m) {
+			if (vistas[m[1]]) repetidas.push(idioma + ' · ' + m[1]);
+			vistas[m[1]] = true;
+		});
+	});
+	comprobar('ninguna frase está traducida dos veces en el mismo idioma',
+		repetidas.length === 0, repetidas.join(' / '));
 }
 
 console.log('\n' + (fallos ? fallos + ' comprobaciones fallan' : 'Todas las comprobaciones pasan') + '\n');

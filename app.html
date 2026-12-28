@@ -2236,10 +2236,29 @@ function colorNota(n) {
   return n >= 70 ? "#1E6B4E" : n >= 45 ? "#8A6D1F" : "#B3372E";
 }
 
-function construirPromptCualitativo(a, cuant) {
+/*
+ * La pregunta sobre el negocio de una empresa. La misma para todo el mundo.
+ *
+ * Antes llevaba dentro los números de quien preguntaba: su nota cuantitativa,
+ * su PER, su CAGR, su veredicto de múltiplos. Y eso rompía por dentro lo de
+ * aprovechar lo ya pensado, porque la respuesta se guarda bajo la huella de la
+ * pregunta: dos personas que habían analizado la misma empresa en días
+ * distintos tenían PER distintos, así que preguntaban cosas distintas y cada
+ * una pagaba la suya. Justo el caso que esto venía a evitar.
+ *
+ * Quitarlos arregla eso y arregla algo más de fondo. El índice cuantitativo y
+ * el cualitativo son las dos mitades de la nota global y se supone que son
+ * independientes; decirle al modelo «los números dicen 69» antes de pedirle su
+ * opinión del negocio hacía que la segunda mitad mirase a la primera. Lo que
+ * de verdad hacía falta —el PER, el crecimiento— lo encuentra él buscando, y
+ * así lo trae de la fuente y no de nuestra cuenta.
+ *
+ * Lo que queda es lo que no cambia de un día para otro: quién es la empresa y
+ * en qué idioma se contesta.
+ */
+function construirPromptCualitativo(a) {
   return 'Eres un analista de inversión value con el enfoque de Warren Buffett: foso competitivo, calidad del negocio, potencial a largo plazo y precio razonable.\n\n' +
-    'Empresa a evaluar: ' + a.nombre + ' (' + a.ticker + '), sector ' + (a.sector || "n/d") + ', industria ' + (a.industria || "n/d") + ', país ' + (a.pais || "n/d") + '.\n' +
-    'Contexto cuantitativo ya calculado: nota numérica ' + (cuant ? cuant.nota : "n/d") + '/100; PER ' + fmt.num(a.per) + '; CAGR del EPS ' + fmt.pct(a.cagrEPS) + '; veredicto de múltiplos: ' + (a.filtro ? a.filtro.veredicto : "n/d") + '.\n\n' +
+    'Empresa a evaluar: ' + a.nombre + ' (' + a.ticker + '), sector ' + (a.sector || "n/d") + ', industria ' + (a.industria || "n/d") + ', país ' + (a.pais || "n/d") + '.\n\n' +
     'Busca en la web información reciente (últimos 3-6 meses) sobre: noticias de la empresa, su sector, el potencial del mercado y del producto, competencia, regulación y riesgos.\n\n' +
     'Responde SOLO con un objeto JSON válido, sin texto adicional y sin markdown, con esta estructura exacta:\n' +
     '{"nota": 0-100, "foso": 0-10, "potencial": 0-10, "vientos": 0-10, "gestionRiesgos": 0-10, "resumen": "3-4 frases", "positivo": ["punto", "punto", "punto"], "negativo": ["punto", "punto", "punto"]}\n\n' +
@@ -2474,7 +2493,7 @@ function Indices({ actual, onCalcular, calculando, serie, pidiendoSerie, onPedir
  * memoria; aquí solo se dice de qué empresa es y si se quiere una nueva.
  */
 async function analisisCualitativo(a, anthropicKey, forzar) {
-  const prompt = construirPromptCualitativo(a, notaCuantitativa(a));
+  const prompt = construirPromptCualitativo(a);
   const resp = await buscarConTope(ANTHROPIC_BASE, {
     method: "POST",
     // Sin clave y sin versión: las pone el puente. Aquí ya no viaja nada secreto.

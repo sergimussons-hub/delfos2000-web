@@ -78,5 +78,43 @@ console.log('\nY que el segundo intento no vuelva a buscar');
 		'cambiar de empresa por su cuenta y callárselo sería lo peor de los dos');
 }
 
+console.log('\nY que la pregunta sobre el negocio sea la misma para todos');
+{
+	/*
+	 * Esto es lo que hace que aprovechar lo ya pensado funcione de verdad.
+	 *
+	 * La respuesta se guarda bajo la huella de la pregunta, así que si la
+	 * pregunta lleva dentro los números de quien pregunta —su PER, su nota—,
+	 * dos personas que analizaron la misma empresa en días distintos preguntan
+	 * cosas distintas y cada una paga la suya. Que es justo lo que esto venía
+	 * a evitar, y lo que pasaba sin que se notara: no falla nada, solo se
+	 * gastan los tokens dos veces.
+	 */
+	const prompt = texto.slice(texto.indexOf('function construirPromptCualitativo('),
+		texto.indexOf('function sacarJSON('));
+
+	const prohibidos = [
+		['la nota cuantitativa', 'cuant'],
+		['el PER', 'a.per'],
+		['el CAGR del EPS', 'a.cagrEPS'],
+		['el veredicto de múltiplos', 'a.filtro'],
+		['el precio', 'a.precio'],
+		['la fecha de la ficha', 'a.fecha'],
+	];
+	prohibidos.forEach(function (p) {
+		comprobar('la pregunta no lleva dentro ' + p[0],
+			prompt.indexOf(p[1]) === -1,
+			'cambia de un día para otro, así que dos personas preguntarían cosas distintas y pagarían dos veces');
+	});
+
+	// Y lo que sí tiene que llevar: quién es la empresa, que no cambia.
+	['a.nombre', 'a.ticker', 'a.sector', 'a.industria', 'a.pais', 'EN_QUE_IDIOMA'].forEach(function (x) {
+		comprobar('la pregunta sigue diciendo ' + x, prompt.indexOf(x) !== -1);
+	});
+
+	comprobar('y ya no se le pasa la nota cuantitativa',
+		/construirPromptCualitativo\(a\)/.test(texto) && !/construirPromptCualitativo\(a, /.test(texto));
+}
+
 console.log('\n' + (fallos ? fallos + ' comprobaciones fallan' : 'Todas las comprobaciones pasan') + '\n');
 process.exit(fallos ? 1 : 0);

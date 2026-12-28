@@ -3,6 +3,7 @@ import {
 	borrarDatos,
 	borrarTablonDe,
 	borrarUsuario,
+	borrarUso,
 	guardarDatos,
 	cookieDePeticion,
 	guardarUsuario,
@@ -11,8 +12,10 @@ import {
 	leerSesion,
 	leerUsuario,
 	listarUsuarios,
+	leerUso,
 	nuevaSal,
 } from '../lib/auth.js';
+import { resumir } from '../lib/uso.js';
 
 /** Solo el administrador puede tocar esto. */
 async function comprobarAdmin(req, res) {
@@ -42,7 +45,25 @@ export default async function handler(req, res) {
 	try {
 		// Listar
 		if (req.method === 'GET') {
-			return res.status(200).json({ ok: true, usuarios: await listarUsuarios() });
+			const usuarios = await listarUsuarios();
+			/*
+			 * El uso va aquí dentro y no en su propia llamada: la pantalla lo pinta
+			 * en la misma fila que el nombre, y pedirlo aparte sería dibujar una
+			 * tabla a medias y rellenarla después.
+			 *
+			 * Una lectura por persona, y si una falla se devuelve esa fila sin uso
+			 * en vez de quedarse sin lista.
+			 */
+			const conUso = await Promise.all(
+				usuarios.map(async (u) => {
+					try {
+						return { ...u, uso: resumir(await leerUso(u.usuario), Date.now()) };
+					} catch (e) {
+						return { ...u, uso: null };
+					}
+				}),
+			);
+			return res.status(200).json({ ok: true, usuarios: conUso });
 		}
 
 		const cuerpo = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
@@ -125,6 +146,9 @@ export default async function handler(req, res) {
 			await borrarDatos(usuario).catch(function () {});
 			await borrarBroker(usuario).catch(function () {});
 			await borrarTablonDe(usuario).catch(function () {});
+			// Y su rastro de uso: quitar el acceso y dejar apuntado quién entraba
+			// y cuánto gastaba sería guardar de alguien que ya no está.
+			await borrarUso(usuario).catch(function () {});
 			return res.status(200).json({ ok: true });
 		}
 

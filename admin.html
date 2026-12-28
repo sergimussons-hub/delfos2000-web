@@ -18,7 +18,7 @@
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:var(--texto);background:var(--papel);color:var(--tinta);-webkit-font-smoothing:antialiased}
-  .envoltorio{max-width:880px;margin:0 auto;padding:32px 24px 64px}
+  .envoltorio{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
 
   header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;
     padding-bottom:16px;border-bottom:2px solid var(--tinta);margin-bottom:28px}
@@ -66,6 +66,24 @@
   .copiar{font-family:var(--mono);background:var(--latonClaro);border:1px solid #DCCFA8;
     padding:2px 7px;border-radius:3px;font-size:.86rem}
 
+  /* El uso de cada persona */
+  .cifra{font-family:var(--mono);font-size:1.02rem;font-weight:600;text-align:center;line-height:1.25}
+  .cifra small{display:block;font-size:.58rem;font-weight:400;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--tintaSuave);margin-top:3px}
+  .apagado{color:var(--linea);font-weight:400}
+  th.centro,td.centro{text-align:center}
+
+  .mapa{display:flex;gap:3px}
+  .mapa .semana{display:flex;flex-direction:column;gap:3px}
+  .mapa i{display:block;width:11px;height:11px;border-radius:2px;background:var(--linea);opacity:.45}
+  .mapa i.n1{background:#BFD9C9;opacity:1}
+  .mapa i.n2{background:#8CBCA3;opacity:1}
+  .mapa i.n3{background:#4E8F6E;opacity:1}
+  .mapa i.n4{background:var(--verde);opacity:1}
+  .mapa i.fuera{background:transparent}
+  .mesLeyenda{font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--tintaSuave);margin-top:6px}
+
   @media(max-width:720px){ .rejilla{grid-template-columns:1fr} }
 </style>
 </head>
@@ -109,10 +127,19 @@
     <div class="titulo">Personas con acceso · <span id="cuenta">—</span></div>
     <table>
       <thead>
-        <tr><th>Usuario</th><th>Nota</th><th>Alta</th><th></th></tr>
+        <tr>
+          <th>Usuario</th>
+          <th>Mes en curso</th>
+          <th class="centro">Visitas<br>30 d</th>
+          <th class="centro">Visitas<br>totales</th>
+          <th class="centro">Media<br>por visita</th>
+          <th class="centro">Tokens<br>30 d</th>
+          <th class="centro">Tokens<br>totales</th>
+          <th></th>
+        </tr>
       </thead>
       <tbody id="lista">
-        <tr><td colspan="4" class="vacio">Cargando…</td></tr>
+        <tr><td colspan="8" class="vacio">Cargando…</td></tr>
       </tbody>
     </table>
   </div>
@@ -128,6 +155,75 @@
     mensaje.className = 'mensaje ' + (bien ? 'ok' : 'mal');
   }
 
+  /*
+   * El mes en curso, un cuadrito por día.
+   *
+   * Columnas de lunes a domingo, como un calendario, para que un lunes caiga
+   * siempre a la misma altura y se vea de un vistazo quién entra entre semana
+   * y quién los fines. Los días que aún no han llegado salen en hueco: en
+   * blanco parecerían días sin usar, y no lo son.
+   */
+  function mapaDelMes(mapa) {
+    var hoy = new Date();
+    var anyo = hoy.getFullYear(), mes = hoy.getMonth();
+    var cuantos = new Date(anyo, mes + 1, 0).getDate();
+    var primero = new Date(anyo, mes, 1).getDay();      // 0 domingo
+    var hueco = (primero + 6) % 7;                       // 0 lunes
+    var celdas = [];
+    for (var h = 0; h < hueco; h++) celdas.push('<i class="fuera"></i>');
+    for (var d = 1; d <= cuantos; d++) {
+      var clave = anyo + '-' + dos(mes + 1) + '-' + dos(d);
+      var v = mapa[clave];
+      if (d > hoy.getDate()) { celdas.push('<i class="fuera"></i>'); continue; }
+      var s = v ? v.s : 0;
+      // Cuatro peldaños: un vistazo, un rato, una sesión, una tarde.
+      var n = !v ? 0 : s >= 3600 ? 4 : s >= 1200 ? 3 : s >= 300 ? 2 : 1;
+      var dice = clave + (v ? ' · ' + v.v + (v.v === 1 ? ' visita' : ' visitas') +
+        (s ? ' · ' + duracion(s) : '') + (v.t ? ' · ' + miles(v.t) + ' tokens' : '') : ' · sin entrar');
+      celdas.push('<i class="n' + n + '" title="' + dice + '"></i>');
+    }
+    var semanas = [];
+    for (var i = 0; i < celdas.length; i += 7) {
+      semanas.push('<div class="semana">' + celdas.slice(i, i + 7).join('') + '</div>');
+    }
+    var nombre = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(hoy);
+    return '<div class="mapa">' + semanas.join('') + '</div>' +
+      '<div class="mesLeyenda">' + nombre + '</div>';
+  }
+
+  function dos(n) { return (n < 10 ? '0' : '') + n; }
+
+  function cifra(valor, pie) {
+    var vacia = !valor || valor === '0';
+    return '<div class="cifra' + (vacia ? ' apagado' : '') + '">' +
+      (vacia ? '—' : valor) + '<small>' + pie + '</small></div>';
+  }
+
+  function miles(n) {
+    if (!n) return '0';
+    if (n >= 1000000) return (n / 1000000).toFixed(1).replace('.', ',') + ' M';
+    if (n >= 1000) return Math.round(n / 1000) + ' k';
+    return String(n);
+  }
+
+  /* 9 h 44 min, no 35.040 segundos: lo que se lee sin convertir nada. */
+  function duracion(seg) {
+    if (!seg) return '0 min';
+    var h = Math.floor(seg / 3600), m = Math.round((seg % 3600) / 60);
+    if (h && m) return h + ' h ' + m + ' min';
+    if (h) return h + ' h';
+    if (m) return m + ' min';
+    return '<1 min';
+  }
+
+  function cuando(ms) {
+    var dias = Math.floor((Date.now() - ms) / 86400000);
+    if (dias <= 0) return 'hoy';
+    if (dias === 1) return 'ayer';
+    if (dias < 30) return 'hace ' + dias + ' días';
+    return fecha(ms);
+  }
+
   function fecha(iso) {
     if (!iso) return '—';
     try { return new Date(iso).toLocaleDateString('es-ES', {day:'2-digit', month:'short', year:'numeric'}); }
@@ -139,19 +235,31 @@
       var res = await fetch('/api/usuarios');
       var datos = await res.json();
       if (!datos.ok) {
-        lista.innerHTML = '<tr><td colspan="4" class="vacio">' + (datos.error || 'Error') + '</td></tr>';
+        lista.innerHTML = '<tr><td colspan="8" class="vacio">' + (datos.error || 'Error') + '</td></tr>';
         return;
       }
       cuenta.textContent = datos.usuarios.length;
       if (!datos.usuarios.length) {
-        lista.innerHTML = '<tr><td colspan="4" class="vacio">Todavía no has dado de alta a nadie.</td></tr>';
+        lista.innerHTML = '<tr><td colspan="8" class="vacio">Todavía no has dado de alta a nadie.</td></tr>';
         return;
       }
       lista.innerHTML = datos.usuarios.map(function (u) {
+        var uso = u.uso || {};
         return '<tr>' +
-          '<td class="usuario">' + u.usuario + '</td>' +
-          '<td>' + (u.nota || '—') + '</td>' +
-          '<td>' + fecha(u.creado) + '</td>' +
+          '<td>' +
+            '<div class="usuario">' + u.usuario + '</div>' +
+            '<div style="font-size:.8rem;color:var(--tintaSuave);margin-top:2px">' +
+              (u.nota ? u.nota + ' · ' : '') + 'alta ' + fecha(u.creado) +
+            '</div>' +
+            (uso.ultimo ? '<div style="font-size:.76rem;color:var(--tintaSuave)">últim ' + cuando(uso.ultimo) + '</div>' : '') +
+          '</td>' +
+          '<td>' + mapaDelMes(uso.mapa || {}) + '</td>' +
+          '<td>' + cifra(uso.visitas30, 'visitas') + '</td>' +
+          '<td>' + cifra(uso.visitas, 'desde el alta') + '</td>' +
+          '<td>' + cifra(uso.visitas ? duracion(uso.mediaSegundos) : 0, 'dentro') + '</td>' +
+          '<td>' + cifra(uso.tokens30 ? miles(uso.tokens30) : 0, 'tokens') + '</td>' +
+          '<td>' + cifra(uso.tokens ? miles(uso.tokens) : 0,
+              (uso.compartidas ? uso.compartidas + ' gratis' : 'tokens')) + '</td>' +
           '<td style="text-align:right">' +
             '<button class="sutil" data-vaciar="' + u.usuario + '">Vaciar datos</button> ' +
             '<button class="sutil" data-borrar="' + u.usuario + '">Quitar</button>' +
@@ -159,7 +267,7 @@
           '</tr>';
       }).join('');
     } catch (e) {
-      lista.innerHTML = '<tr><td colspan="4" class="vacio">No se ha podido cargar la lista.</td></tr>';
+      lista.innerHTML = '<tr><td colspan="8" class="vacio">No se ha podido cargar la lista.</td></tr>';
     }
   }
 

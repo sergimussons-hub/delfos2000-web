@@ -6136,6 +6136,38 @@ function App() {
    * tocado los demás sitios. Y si está vacío y aquí hay algo —suyo, de este
    * mismo usuario— se sube: es la primera vez de cada quien.
    */
+  /*
+   * «Sigo aquí»: un latido cada dos minutos mientras la pestaña esté delante.
+   *
+   * De esto sale el mapa de uso del panel. Hace falta porque Delfos no tiene
+   * forma de enterarse de que alguien ha cerrado la pestaña: sin latidos solo
+   * se sabría cuándo entró cada uno, nunca cuánto se quedó.
+   *
+   * Solo con la pestaña visible, y por eso se mira «visibilitychange». Contar
+   * el rato que Delfos pasa abierto en una pestaña de atrás sería contar lo
+   * que nadie está mirando.
+   *
+   * Nada de esto estorba: va y viene en silencio, y si falla no se dice. Es un
+   * contador, no el trabajo.
+   */
+  useEffect(function () {
+    let vivo = true;
+    const latir = function () {
+      if (!vivo || document.visibilityState !== "visible") return;
+      fetch("/api/uso", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+        .catch(function () { /* en silencio */ });
+    };
+    latir();
+    const reloj = setInterval(latir, 120000);
+    // Y uno al volver a la pestaña, para no esperar dos minutos a que cuente.
+    document.addEventListener("visibilitychange", latir);
+    return function () {
+      vivo = false;
+      clearInterval(reloj);
+      document.removeEventListener("visibilitychange", latir);
+    };
+  }, []);
+
   useEffect(() => {
     let viva = true;
     (async () => {

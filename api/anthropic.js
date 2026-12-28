@@ -1,5 +1,48 @@
-import { cookieDePeticion, guardarComun, hayAlmacen, leerComun, leerSesion } from '../lib/auth.js';
+import {
+	cookieDePeticion,
+	guardarComun,
+	guardarDiaDeUso,
+	hayAlmacen,
+	leerComun,
+	leerDiaDeUso,
+	leerSesion,
+} from '../lib/auth.js';
 import { CLAVE_AJUSTES, claveDe, horasDe, todaviaVale } from '../lib/compartir.js';
+import { conTokens, diaDe } from '../lib/uso.js';
+
+/*
+ * Lo que ha costado esta pregunta, a nombre de quien la hizo.
+ *
+ * Solo pasa por aquí lo que gasta tokens, que es justo lo que se quería
+ * contar; las consultas a FMP o a IBKR no cuestan modelo y no se apuntan.
+ *
+ * Nunca se guarda la pregunta ni la respuesta: cuántos tokens y de quién.
+ *
+ * Y nunca estorba. Si la base no contesta, la respuesta del modelo sale igual:
+ * perder el apunte de un gasto es molesto, perder el análisis por el que se ha
+ * pagado lo es bastante más.
+ */
+async function apuntarGasto(usuario, uso) {
+	if (!usuario || !hayAlmacen()) return;
+	try {
+		const dia = diaDe(Date.now());
+		const antes = await leerDiaDeUso(usuario, dia);
+		await guardarDiaDeUso(usuario, dia, conTokens(antes, uso));
+	} catch (e) {
+		console.error('apuntar gasto:', e);
+	}
+}
+
+/** Lo que dice la respuesta del modelo sobre lo que ha gastado. */
+function gastoDe(respuesta) {
+	const u = (respuesta && respuesta.usage) || {};
+	const busquedas = (u.server_tool_use && u.server_tool_use.web_search_requests) || 0;
+	return {
+		entrada: (Number(u.input_tokens) || 0) + (Number(u.cache_creation_input_tokens) || 0) + (Number(u.cache_read_input_tokens) || 0),
+		salida: Number(u.output_tokens) || 0,
+		busquedas: Number(busquedas) || 0,
+	};
+}
 
 /*
  * Puente hacia Anthropic, igual que los de FMP y ROIC.
@@ -36,8 +79,19 @@ const MODELOS = new Set(['claude-sonnet-4-6']);
  */
 const TOPE_SALIDA = 4000;
 
-/** Lo que puede tardar una respuesta con búsqueda web antes de darla por perdida. */
-const ESPERA = 55000;
+/*
+ * Lo que puede tardar una respuesta con búsqueda web antes de darla por perdida.
+ *
+ * Este número es el que manda, no el de vercel.json: la función podía durar un
+ * minuto y aquí dentro se cortaba a los cincuenta y cinco segundos. Un análisis
+ * cualitativo con cinco búsquedas tarda medio minuto largo, así que el margen
+ * era de nada y por eso fallaba «a veces».
+ *
+ * Ahora la función aguanta cinco minutos y esto se queda cómodamente por
+ * debajo: sigue habiendo un corte —una llamada colgada tiene que acabar en
+ * algo— pero deja terminar a las que solo son lentas.
+ */
+const ESPERA = 240000;
 
 /*
  * Cuánto vale una respuesta ya dada, según lo haya puesto quien administra.
@@ -128,6 +182,8 @@ export default async function handler(req, res) {
 			const ya = await leerComun(clave_comun);
 			if (todaviaVale(ya, await horasConfiguradas())) {
 				res.setHeader('Cache-Control', 'no-store');
+				// Esta no ha costado nada, y verlo es la mitad de la gracia de compartir.
+				await apuntarGasto(sesion.usuario, { compartida: true });
 				// El mismo cuerpo que daría el modelo, con una marca de que no se le ha preguntado.
 				return res.status(200).json({ ...ya.respuesta, compartida: { cuando: ya.cuando } });
 			}
@@ -159,14 +215,22 @@ export default async function handler(req, res) {
 		 * Y se guarda para quien pregunte después. Solo lo que ha salido bien:
 		 * guardar un error sería repartirlo durante todo el plazo.
 		 */
-		if (clave_comun && upstream.ok && hayAlmacen()) {
+		if (upstream.ok) {
+			let respuesta = null;
 			try {
-				const respuesta = JSON.parse(texto);
-				if (respuesta && Array.isArray(respuesta.content)) {
-					await guardarComun(clave_comun, { cuando: Date.now(), respuesta });
-				}
+				respuesta = JSON.parse(texto);
 			} catch (e) {
-				console.error('respuesta compartida: guardar', e);
+				console.error('respuesta del modelo ilegible', e);
+			}
+			if (respuesta && Array.isArray(respuesta.content)) {
+				await apuntarGasto(sesion.usuario, gastoDe(respuesta));
+				if (clave_comun && hayAlmacen()) {
+					try {
+						await guardarComun(clave_comun, { cuando: Date.now(), respuesta });
+					} catch (e) {
+						console.error('respuesta compartida: guardar', e);
+					}
+				}
 			}
 		}
 

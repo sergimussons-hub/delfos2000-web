@@ -47,6 +47,21 @@ export default async function handler(req, res) {
 		if (req.method === 'GET') {
 			const usuarios = await listarUsuarios();
 			/*
+			 * Y quien administra, que no está en la lista.
+			 *
+			 * Su cuenta no vive en la base: son dos variables de entorno, así que
+			 * `listarUsuarios` no la ve. Daba igual mientras esta pantalla solo
+			 * servía para dar de alta —a uno mismo no hay que darse—, pero ahora
+			 * enseña quién entra y cuánto gasta, y faltaba justo el que más entra.
+			 *
+			 * Va sin los botones de vaciar y quitar: lo suyo no se borra desde
+			 * aquí, se cambia en Vercel.
+			 */
+			const admin = (process.env.ADMIN_USER || '').trim().toLowerCase();
+			if (admin && !usuarios.some((u) => u.usuario === admin)) {
+				usuarios.unshift({ usuario: admin, nota: 'administra', creado: null, esAdmin: true });
+			}
+			/*
 			 * El uso va aquí dentro y no en su propia llamada: la pantalla lo pinta
 			 * en la misma fila que el nombre, y pedirlo aparte sería dibujar una
 			 * tabla a medias y rellenarla después.

@@ -249,7 +249,7 @@
           '<td>' +
             '<div class="usuario">' + u.usuario + '</div>' +
             '<div style="font-size:.8rem;color:var(--tintaSuave);margin-top:2px">' +
-              (u.nota ? u.nota + ' · ' : '') + 'alta ' + fecha(u.creado) +
+              (u.nota ? u.nota + ' · ' : '') + (u.creado ? 'alta ' + fecha(u.creado) : 'cuenta de la casa') +
             '</div>' +
             (uso.ultimo ? '<div style="font-size:.76rem;color:var(--tintaSuave)">últim ' + cuando(uso.ultimo) + '</div>' : '') +
           '</td>' +
@@ -261,8 +261,9 @@
           '<td>' + cifra(uso.tokens ? miles(uso.tokens) : 0,
               (uso.compartidas ? uso.compartidas + ' gratis' : 'tokens')) + '</td>' +
           '<td style="text-align:right">' +
-            '<button class="sutil" data-vaciar="' + u.usuario + '">Vaciar datos</button> ' +
-            '<button class="sutil" data-borrar="' + u.usuario + '">Quitar</button>' +
+            (u.esAdmin ? '' :
+              '<button class="sutil" data-vaciar="' + u.usuario + '">Vaciar datos</button> ' +
+              '<button class="sutil" data-borrar="' + u.usuario + '">Quitar</button>') +
           '</td>' +
           '</tr>';
       }).join('');

@@ -237,6 +237,12 @@ const TEXTOS = {
     "Estima la probabilidad de quiebra a dos años. Por encima de 2,6, zona segura; por debajo de 1,1, peligro. Es la versión Z'', válida fuera de la industria pesada.": "Estima la probabilitat de fallida a dos anys. Per sobre de 2,6, zona segura; per sota d'1,1, perill. És la versió Z'', vàlida fora de la indústria pesant.",
     " fuera por no llevar un año cotizando": " fora per no portar un any cotitzant",
     "El índice cuantitativo de su ficha. Con «—», no está analizada todavía.": "L'índex quantitatiu de la seva fitxa. Amb «—», encara no està analitzada.",
+    "HOY": "AVUI",
+    "sesión del": "sessió del",
+    "no todas son de la misma sesión: hay mercados cerrados y otros abiertos": "no totes són de la mateixa sessió: hi ha mercats tancats i d'altres oberts",
+    "1 posición sin cotización de hoy, fuera de esta línea": "1 posició sense cotització d'avui, fora d'aquesta línia",
+    " posiciones sin cotización de hoy, fuera de esta línea": " posicions sense cotització d'avui, fora d'aquesta línia",
+    "pulsa «Actualizar precios» para saberlo": "prem «Actualitzar preus» per saber-ho",
     "estreno 🐣": "estrena 🐣",
     "Evolución del precio de la acción (cierres diarios) con rangos de 1 a 5 años. Cuesta una consulta a la fuente de datos.": "Evolució del preu de l'acció (tancaments diaris) amb rangs d'1 a 5 anys. Costa una consulta a la font de dades.",
     "Explicar con noticias": "Explicar amb notícies",
@@ -700,6 +706,12 @@ const TEXTOS = {
     "Estima la probabilidad de quiebra a dos años. Por encima de 2,6, zona segura; por debajo de 1,1, peligro. Es la versión Z'', válida fuera de la industria pesada.": "Estimates the probability of bankruptcy within two years. Above 2.6, safe zone; below 1.1, danger. This is the Z'' version, valid outside heavy industry.",
     " fuera por no llevar un año cotizando": " left out for not having traded a full year",
     "El índice cuantitativo de su ficha. Con «—», no está analizada todavía.": "The quantitative index from its card. With «—», it hasn't been analysed yet.",
+    "HOY": "TODAY",
+    "sesión del": "session of",
+    "no todas son de la misma sesión: hay mercados cerrados y otros abiertos": "not all from the same session: some markets are closed and others open",
+    "1 posición sin cotización de hoy, fuera de esta línea": "1 position with no quote for today, left out of this line",
+    " posiciones sin cotización de hoy, fuera de esta línea": " positions with no quote for today, left out of this line",
+    "pulsa «Actualizar precios» para saberlo": "press «Update prices» to find out",
     "estreno 🐣": "debut 🐣",
     "Evolución del precio de la acción (cierres diarios) con rangos de 1 a 5 años. Cuesta una consulta a la fuente de datos.": "The share price over time (daily closes) with ranges from 1 to 5 years. Costs one query to the data source.",
     "Explicar con noticias": "Explain with news",
@@ -1323,6 +1335,20 @@ function regularidadBeneficio(serie) {
 }
 
 // ---------- Formato ----------
+/*
+ * Un «2026-12-28» leído como lo que es: el 28 de diciembre.
+ *
+ * Partido a mano y no con new Date(cadena): esa cadena se interpreta como
+ * medianoche en Greenwich, y al pintarla en una zona que va por detrás sale el
+ * día anterior. En una línea que dice «hoy», equivocarse de día es todo.
+ */
+function diaCorto(iso) {
+  const p = String(iso || "").split("-");
+  if (p.length !== 3) return String(iso || "");
+  return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+    .toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
+}
+
 const fmt = {
   num: (v, d = 2) => (v === null || v === undefined || isNaN(v) ? "n/d" : Number(v).toLocaleString("es-ES", { maximumFractionDigits: d, minimumFractionDigits: d })),
   pct: (v, d = 1) => (v === null || v === undefined || isNaN(v) ? "n/d" : (v * 100).toLocaleString("es-ES", { maximumFractionDigits: d, minimumFractionDigits: d }) + " %"),
@@ -8050,6 +8076,52 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
   const valorActual = hayPrecios ? conCoste.reduce((s, p) => s + p.acciones * (precios[p.ticker] != null ? precios[p.ticker] : p.precioCompra) * dinero.factor(p), 0) : null;
   const pnl = valorActual !== null && conCoste.length ? valorActual - totalInvertido : null;
 
+  /*
+   * Y lo de hoy, que es otra pregunta.
+   *
+   * El acumulado dice si la compra fue buena; esto dice cuánto se ha movido el
+   * dinero desde el cierre de ayer. Cada posición ya lo enseña en porcentaje al
+   * desplegarla, pero un +3 % en la pequeña y un -1 % en la grande no se suman
+   * de cabeza: en euros, la segunda manda.
+   *
+   * Entran todas las posiciones con cotización, tengan precio de compra o no:
+   * una posición sin coste no tiene acumulado, pero hoy se mueve igual y ese
+   * movimiento es dinero de verdad. Por eso puede contar más posiciones que la
+   * fila de arriba, y por eso se dice cuántas.
+   */
+  const delDiaTotal = (function () {
+    let suma = 0;
+    let ayer = 0;
+    let contadas = 0;
+    let fuera = 0;
+    const sesiones = {};
+    posiciones.forEach(function (p) {
+      const d = hoy[p.ticker];
+      const f = dinero.factor(p);
+      const precio = precios[p.ticker];
+      if (!d || d.cambio == null || f === null || precio == null) { fuera++; return; }
+      suma += d.cambio * p.acciones * f;
+      // El valor que tenía al cierre de ayer, que es contra lo que se compara.
+      ayer += (precio - d.cambio) * p.acciones * f;
+      contadas++;
+      if (d.sesion) sesiones[d.sesion] = true;
+    });
+    const dias = Object.keys(sesiones).sort();
+    return {
+      euros: contadas ? suma : null,
+      pct: contadas && ayer > 0 ? suma / ayer : null,
+      contadas: contadas,
+      fuera: fuera,
+      sesion: dias.length ? dias[dias.length - 1] : null,
+      /*
+       * Varias sesiones a la vez pasa de verdad: con la bolsa europea cerrada y
+       * la americana abierta, una cartera mixta trae dos días distintos. Decirlo
+       * cuesta una línea; no decirlo hace que «hoy» signifique dos cosas.
+       */
+      variasSesiones: dias.length > 1,
+    };
+  })();
+
   return (
     <div>
       <h2 style={{ fontFamily: fontDisplay, fontSize: 20, margin: "0 0 4px" }}>{T("Cartera")}</h2>
@@ -8273,6 +8345,40 @@ function Cartera({ apiKey, posiciones, setPosiciones, setAviso, ventas, setVenta
                   <td style={{ padding: "10px 12px", textAlign: "right" }}>{valorActual !== null ? fmt.num(valorActual) : "—"}</td>
                   <td style={{ padding: "10px 12px", textAlign: "right", color: pnl === null ? C.tintaSuave : pnl >= 0 ? C.verde : C.rojo }}>
                     {pnl !== null ? `${pnl >= 0 ? "+" : ""}${fmt.num(pnl)} (${fmt.pct(pnl / totalInvertido)})` : "—"}
+                  </td>
+                  <td></td>
+                </tr>
+                {/* Lo de hoy, en la misma columna que el acumulado para que se
+                    lean uno encima del otro sin tener que buscarlos. */}
+                <tr style={{ fontFamily: fontData, fontSize: 12, color: C.tintaSuave }}>
+                  <td style={{ padding: "2px 12px 10px" }}>{T("HOY")}</td>
+                  <td colSpan={3} style={{ padding: "2px 12px 10px", textAlign: "right" }}>
+                    {delDiaTotal.sesion ? (
+                      <span>
+                        {T("sesión del")} {diaCorto(delDiaTotal.sesion)}
+                        {delDiaTotal.variasSesiones && (
+                          <span style={{ display: "block", fontSize: 11 }}>
+                            {T("no todas son de la misma sesión: hay mercados cerrados y otros abiertos")}
+                          </span>
+                        )}
+                        {delDiaTotal.fuera > 0 && (
+                          <span style={{ display: "block", fontSize: 11 }}>
+                            {delDiaTotal.fuera === 1
+                              ? T("1 posición sin cotización de hoy, fuera de esta línea")
+                              : delDiaTotal.fuera + T(" posiciones sin cotización de hoy, fuera de esta línea")}
+                          </span>
+                        )}
+                      </span>
+                    ) : T("pulsa «Actualizar precios» para saberlo")}
+                  </td>
+                  <td></td>
+                  <td></td>
+                  <td style={{ padding: "2px 12px 10px", textAlign: "right", fontWeight: 700,
+                    color: delDiaTotal.euros === null ? C.tintaSuave : delDiaTotal.euros >= 0 ? C.verde : C.rojo }}>
+                    {delDiaTotal.euros === null
+                      ? "—"
+                      : (delDiaTotal.euros >= 0 ? "+" : "") + fmt.num(delDiaTotal.euros) +
+                        (delDiaTotal.pct !== null ? " (" + (delDiaTotal.pct >= 0 ? "+" : "") + fmt.pct(delDiaTotal.pct) + ")" : "")}
                   </td>
                   <td></td>
                 </tr>

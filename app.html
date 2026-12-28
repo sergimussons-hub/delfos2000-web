@@ -239,6 +239,9 @@ const TEXTOS = {
     "El índice cuantitativo de su ficha. Con «—», no está analizada todavía.": "L'índex quantitatiu de la seva fitxa. Amb «—», encara no està analitzada.",
     "sesión del": "sessió del",
     "¿QUERÍAS DECIR?": "VOLIES DIR?",
+    "Has pedido": "Has demanat",
+    ", que no es un ticker. En bolsa es": ", que no és un tiquer. A borsa és",
+    ", y es lo que estás viendo.": ", i és el que estàs veient.",
     "¿CUÁL DE ESTAS?": "QUINA D'AQUESTES?",
     "no todas son de la misma sesión: hay mercados cerrados y otros abiertos": "no totes són de la mateixa sessió: hi ha mercats tancats i d'altres oberts",
     "1 posición sin cotización de hoy, fuera de esta línea": "1 posició sense cotització d'avui, fora d'aquesta línia",
@@ -709,6 +712,9 @@ const TEXTOS = {
     "El índice cuantitativo de su ficha. Con «—», no está analizada todavía.": "The quantitative index from its card. With «—», it hasn't been analysed yet.",
     "sesión del": "session of",
     "¿QUERÍAS DECIR?": "DID YOU MEAN?",
+    "Has pedido": "You asked for",
+    ", que no es un ticker. En bolsa es": ", which is not a ticker. On the market it is",
+    ", y es lo que estás viendo.": ", and that is what you are looking at.",
     "¿CUÁL DE ESTAS?": "WHICH OF THESE?",
     "no todas son de la misma sesión: hay mercados cerrados y otros abiertos": "not all from the same session: some markets are closed and others open",
     "1 posición sin cotización de hoy, fuera de esta línea": "1 position with no quote for today, left out of this line",
@@ -4428,6 +4434,26 @@ async function buscarPorNombre(texto, apiKey) {
   }
 }
 
+/*
+ * Cuándo lo encontrado es tan claro que no hay nada que preguntar.
+ *
+ * «VERTIV» devuelve VRT en Nueva York y VRT.TO en Toronto: no son dos empresas
+ * entre las que elegir, es la misma cotizando en dos sitios. Preguntar ahí es
+ * hacerle elegir a alguien que no tiene cómo saberlo.
+ *
+ * Así que si todo lo que sale es la misma empresa, se coge la cotización
+ * principal —la que no lleva sufijo de mercado— y se sigue. Si salen empresas
+ * distintas, no: ahí la pregunta es de verdad y se pregunta.
+ */
+function unicaEmpresa(lista) {
+  if (!lista || !lista.length) return null;
+  const nombres = {};
+  lista.forEach(function (x) { nombres[String(x.nombre).trim().toLowerCase()] = true; });
+  if (Object.keys(nombres).length !== 1) return null;
+  const principal = lista.filter(function (x) { return x.symbol.indexOf(".") === -1; });
+  return (principal.length ? principal : lista)[0];
+}
+
 async function screenerFmp(qs, apiKey) {
   try {
     const d = await fmpFetch(FMP_BASE + "/stable/company-screener?" + qs + "&apikey=" + apiKey);
@@ -6735,6 +6761,9 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
   const [consultandoWS, setConsultandoWS] = useState(false);
   /* Lo que podría haber querido decir quien ha escrito un ticker que no existe. */
   const [sugerencias, setSugerencias] = useState([]);
+  /* Y lo que se ha analizado en su lugar, cuando estaba claro. Se dice siempre:
+     cambiar de empresa por su cuenta y callárselo sería lo peor de los dos. */
+  const [traducido, setTraducido] = useState(null);
 
   const calcularTendencia = async () => {
     if (!actual || calculandoTnd) return;
@@ -6784,13 +6813,14 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
 
 
 
-  const analizar = async (simboloExterno) => {
+  const analizar = async (simboloExterno, reintentando) => {
     const objetivo = typeof simboloExterno === "string" ? simboloExterno : ticker;
     apuntar("pulsado analizar: " + JSON.stringify(objetivo));
     if (!objetivo.trim()) { apuntar("se para: no hay ticker"); return; }
     if (!apiKey && !roicKey) { apuntar("se para: no hay ninguna clave de datos"); setAviso(T("Guarda al menos una clave de datos (FMP o ROIC.ai) en Ajustes")); irAAjustes(); return; }
     setCargando(true);
     setSugerencias([]);
+    if (!reintentando) setTraducido(null);
     try {
       let a = null;
       if (apiKey) {
@@ -6845,8 +6875,22 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
        * cuando ya ha fallado.
        */
       try {
-        const posibles = await buscarPorNombre(objetivo, apiKey);
-        setSugerencias(posibles.filter(function (x) { return x.symbol.toUpperCase() !== objetivo.trim().toUpperCase(); }));
+        const posibles = (await buscarPorNombre(objetivo, apiKey))
+          .filter(function (x) { return x.symbol.toUpperCase() !== objetivo.trim().toUpperCase(); });
+        const clara = reintentando ? null : unicaEmpresa(posibles);
+        if (clara) {
+          /*
+           * Una sola vez. Si el ticker encontrado también fallara —el mercado no
+           * está en el plan, la fuente no lo tiene— volver a buscar daría lo
+           * mismo y se quedaría dando vueltas sobre el mismo nombre.
+           */
+          apuntar("«" + objetivo + "» no existe; en bolsa es " + clara.symbol + ": se analiza eso");
+          setTraducido({ pedido: objetivo.trim().toUpperCase(), symbol: clara.symbol, nombre: clara.nombre });
+          setSugerencias([]);
+          setCargando(false);
+          return analizar(clara.symbol, true);
+        }
+        setSugerencias(posibles);
       } catch (e2) { setSugerencias([]); }
     } finally {
       // En el `finally` y no detrás del `catch`: si algún día alguien mete un
@@ -6894,6 +6938,12 @@ function Analisis({ apiKey, roicKey, tickerPendiente, setTickerPendiente, anthro
 
       <CajaPasos setAviso={setAviso} encendido={diagnostico} />
 
+      {traducido && !fallo && (
+        <div style={{ background: C.latonClaro, border: "1px solid " + C.laton, borderRadius: 6, padding: "9px 14px", marginBottom: 16, fontSize: 13, color: C.tinta }}>
+          {T("Has pedido")} <b>{traducido.pedido}</b>{T(", que no es un ticker. En bolsa es")}{" "}
+          <b>{traducido.symbol}</b> · {traducido.nombre}{T(", y es lo que estás viendo.")}
+        </div>
+      )}
       {fallo && (
         <div style={{ background: C.rojoClaro, border: "1px solid " + C.rojo, borderRadius: 6, padding: "10px 14px", marginBottom: 16, fontSize: 13, color: C.tinta }}>
           <b>{T("No se ha podido:")}</b> {fallo}
